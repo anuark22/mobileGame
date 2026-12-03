@@ -4,134 +4,134 @@
 
 # CandyMatch 3D
 
-**Puzzle Match-3 3D multiplataforma diseñado con arquitectura desacoplada, pipeline Mobile/Vulkan-Metal y niveles data-driven.**
+**Cross-platform 3D Match-3 puzzle engine engineered with decoupled architecture, Mobile/Vulkan-Metal rendering, and data-driven levels.**
 
 [![Godot Engine](https://img.shields.io/badge/Godot-4.7.2--stable-478CBF?style=for-the-badge&logo=godotengine&logoColor=white)](https://godotengine.org/)
 [![GDScript](https://img.shields.io/badge/GDScript-Static%20Typed-355570?style=for-the-badge&logo=godotengine&logoColor=white)](https://docs.godotengine.org/)
 [![Renderer](https://img.shields.io/badge/Renderer-3D%20Mobile%20(Vulkan%20%2F%20Metal)-E34F26?style=for-the-badge)](https://docs.godotengine.org/)
 [![Targets](https://img.shields.io/badge/Targets-Android%20%7C%20iOS%20%7C%20Windows-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
-[![Architecture](https://img.shields.io/badge/Architecture-MVC%20%2B%20FSM-8A2BE2?style=for-the-badge)](#arquitectura-del-sistema)
-[![Tests](https://img.shields.io/badge/Headless%20Tests-SceneTree%20Suite-2EA44F?style=for-the-badge)](#pruebas-automatizadas-headless)
+[![Architecture](https://img.shields.io/badge/Architecture-MVC%20%2B%20FSM-8A2BE2?style=for-the-badge)](#system-architecture)
+[![Tests](https://img.shields.io/badge/Headless%20Tests-SceneTree%20Suite-2EA44F?style=for-the-badge)](#2-automated-headless-tests)
 
 </div>
 
 ---
 
-## Tabla de Contenidos
+## Table of Contents
 
-- [Visión Técnica del Proyecto](#visión-técnica-del-proyecto)
-- [Arquitectura del Sistema](#arquitectura-del-sistema)
-- [Ingeniería 3D y Optimización Mobile](#ingeniería-3d-y-optimización-mobile)
-- [Estructura del Repositorio](#estructura-del-repositorio)
-- [Esquema Data-Driven de Niveles y Puntuación](#esquema-data-driven-de-niveles-y-puntuación)
-- [Ejecución, Pruebas y Compilación Multiplataforma](#ejecución-pruebas-y-compilación-multiplataforma)
-- [Hoja de Ruta de Ingeniería](#hoja-de-ruta-de-ingeniería)
-
----
-
-## Visión Técnica del Proyecto
-
-**CandyMatch 3D** es un prototipo base de nivel de producción para un juego casual *Match-3* en **3D real**, construido sobre **Godot 4.7.2-stable** con **GDScript de tipado estático**. El proyecto está pensado desde el día 1 para escalar hacia lanzamiento comercial en **Android** e **iOS**, manteniendo builds nativos fluidos en **PC (Windows)**.
-
-### Pilares de diseño
-- **Separación estricta Modelo / Vista:** Toda la matemática de matriz, detección de combinaciones (`LINE_3`, `LINE_4`, `L_OR_T`, `LINE_5_PLUS`), gravedad con celdas bloqueadas, detección de *deadlock* y *reshuffle* vive en [`BoardModel`](scripts/core/board_model.gd) (`RefCounted` puro), completamente independiente del grafo de escena 3D y verificable en CI/CLI sin GPU.
-- **Máquina de Estados Finitos (FSM):** Bloquea entradas del jugador durante intercambios, cascadas y caídas para garantizar cero *race conditions* en la lógica del tablero.
-- **Niveles Data-Driven (JSON):** Cada tablero se parametriza externamente en `data/levels/*.json` sin hardcodear reglas por escena.
-- **Monetización desacoplada:** [`MonetizationService`](scripts/services/monetization_service.gd) expone una fachada multiplataforma lista para conectar SDKs nativos (AdMob, Google Play Billing, StoreKit 2) sin afectar las pruebas locales en PC.
+- [Technical Overview](#technical-overview)
+- [System Architecture](#system-architecture)
+- [3D Engineering & Mobile Optimization](#3d-engineering--mobile-optimization)
+- [Repository Structure](#repository-structure)
+- [Data-Driven Level Schema & Scoring](#data-driven-level-schema--scoring)
+- [Running, Testing & Cross-Platform Builds](#running-testing--cross-platform-builds)
+- [Engineering Roadmap](#engineering-roadmap)
 
 ---
 
-## Arquitectura del Sistema
+## Technical Overview
 
-### 1. Flujo de dependencias y separación de capas
+**CandyMatch 3D** is a production-oriented foundation for a real-time **3D Match-3** casual mobile puzzle game built with **Godot 4.7.2-stable** and **statically typed GDScript**. Designed from day one for commercial deployment on **Android** and **iOS**, while maintaining fast native iteration and desktop portability on **Windows PC**.
+
+### Design Pillars
+- **Strict Model / View Separation:** All grid math, match-shape detection (`LINE_3`, `LINE_4`, `L_OR_T`, `LINE_5_PLUS`), blocked-cell-aware gravity, deadlock detection, and reshuffling live inside [`BoardModel`](scripts/core/board_model.gd) (pure `RefCounted`), completely decoupled from the 3D scene tree and verifiable headlessly in CLI/CI with zero GPU requirement.
+- **Finite State Machine (FSM):** Locks player input during swaps, cascades, and refills to guarantee zero race conditions across async animations.
+- **Data-Driven Levels (JSON):** Every board layout, move limit, and objective is parameterized externally under `data/levels/*.json` instead of hardcoded per scene.
+- **Decoupled Monetization Layer:** [`MonetizationService`](scripts/services/monetization_service.gd) provides a platform-agnostic facade ready for native SDK bindings (AdMob, Google Play Billing, StoreKit 2) without blocking local PC testing.
+
+---
+
+## System Architecture
+
+### 1. Dependency Flow & Layer Isolation
 
 ```mermaid
 flowchart TD
-    JSON["data/levels/level_001.json"] -->|Carga parámetros| VIEW["BoardView3D (Node3D + Raycast)"]
-    INPUT["Input Unificado (Touch / Mouse)"] -->|ScreenTouch & ScreenDrag| VIEW
-    VIEW -->|Consulta y muta estado| MODEL["BoardModel (RefCounted puro)"]
-    VIEW -->|Instancia y anima Tweens| PIECE["Piece3D (Mesh + PBR Clearcoat)"]
-    VIEW -->|Reporta jugadas y combos| STATE["GameState (Autoload Singleton)"]
-    STATE -->|Señales reactivas| HUD["MainHUD (CanvasLayer)"]
-    HUD -->|restart_requested| MAIN["Main (Cámara Adaptativa 3D)"]
-    MAIN -->|Recarga nivel| VIEW
-    STATE -.->|Futuros Boosters / Vidas| MON["MonetizationService (Facade)"]
+    JSON["data/levels/level_001.json"] -->|Loads level config| VIEW["BoardView3D (Node3D + Raycast)"]
+    INPUT["Unified Input (Touch / Mouse)"] -->|ScreenTouch & ScreenDrag| VIEW
+    VIEW -->|Queries & mutates grid| MODEL["BoardModel (Pure RefCounted)"]
+    VIEW -->|Spawns & animates Tweens| PIECE["Piece3D (Mesh + PBR Clearcoat)"]
+    VIEW -->|Reports moves & combos| STATE["GameState (Autoload Singleton)"]
+    STATE -->|Reactive signals| HUD["MainHUD (CanvasLayer)"]
+    HUD -->|restart_requested| MAIN["Main (Adaptive 3D Camera)"]
+    MAIN -->|Reloads level| VIEW
+    STATE -.->|Future Boosters / Lives| MON["MonetizationService (Facade)"]
 ```
 
-### 2. Máquina de Estados Finitos (`BoardView3D.State`)
+### 2. Finite State Machine (`BoardView3D.State`)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> IDLE: Tablero inicializado sin matches
-    IDLE --> SWAPPING: Swipe (>= 28px) o Tap en adyacente
-    SWAPPING --> IDLE: Swap inválido (rollback animado)
-    SWAPPING --> RESOLVING: Swap válido (consume 1 movimiento)
-    RESOLVING --> FALLING: Limpia celdas y suma combo/puntos
-    FALLING --> REFILLING: Gravedad por columna (respeta BLOCKED)
-    REFILLING --> RESOLVING: Cascada detectada en nuevo tablero
-    REFILLING --> IDLE: Sin cascadas + jugada válida disponible
-    REFILLING --> GAME_OVER: Objetivo cumplido o 0 movimientos
+    [*] --> IDLE: Board initialized with zero matches
+    IDLE --> SWAPPING: Swipe (>= 28px) or adjacent Tap
+    SWAPPING --> IDLE: Invalid swap (animated rollback)
+    SWAPPING --> RESOLVING: Valid swap (consumes 1 move)
+    RESOLVING --> FALLING: Clears cells & awards combo score
+    FALLING --> REFILLING: Column gravity (respects BLOCKED cells)
+    REFILLING --> RESOLVING: Cascade match detected
+    REFILLING --> IDLE: No cascades + valid move available
+    REFILLING --> GAME_OVER: Target reached or 0 moves left
     GAME_OVER --> [*]
 ```
 
 ---
 
-## Ingeniería 3D y Optimización Mobile
+## 3D Engineering & Mobile Optimization
 
-| Subsistemas | Configuración Aplicada | Justificación Técnica |
+| Subsystem | Applied Configuration | Engineering Rationale |
 | :--- | :--- | :--- |
-| **Pipeline Gráfico** | `renderer/rendering_method = "mobile"` | Usa **Vulkan** en Android/Windows y **Metal** en iOS mediante `RenderingDevice`, optimizado para GPUs mobile *tile-based*. |
-| **Compresión VRAM** | `import_etc2_astc = true` | Texturas comprimidas por hardware en SoCs modernos (Adreno, Mali, Apple Silicon) reduciendo ancho de banda y temperatura. |
-| **Viewport Responsivo** | `1080x1920`, `canvas_items` + `expand` | Se adapta desde `16:9` estándar hasta pantallas alargadas `20:9` (ej. POCO X6 Pro) sin deformar UI ni cortar el tablero. |
-| **Cámara 3D Dinámica** | `KEEP_WIDTH` (portrait) / `KEEP_HEIGHT` (landscape) | [`main.gd`](scripts/main/main.gd) ajusta automáticamente la distancia Z y `keep_aspect` al redimensionar ventanas en PC o rotar pantallas. |
-| **Piezas 3D PBR** | Primitivas estilizadas + `clearcoat = 0.85` | Materiales glossy de bajo costo poligonal con iluminación de 2 puntos (`KeyLight` + `FillLight`) y *tonemap* fílmico. |
-| **Input Unificado** | `emulate_touch_from_mouse = true` | Un único manejador de `InputEventScreenTouch` / `InputEventScreenDrag` funciona igual con el pulgar en Android y mouse en PC. |
+| **Rendering Pipeline** | `renderer/rendering_method = "mobile"` | Targets **Vulkan** on Android/Windows and **Metal** on iOS via `RenderingDevice`, tailored for tile-based mobile GPUs. |
+| **VRAM Compression** | `import_etc2_astc = true` | Enables hardware texture compression on modern SoCs (Adreno, Mali, Apple Silicon) to reduce memory bandwidth and thermals. |
+| **Responsive Viewport** | `1080x1920`, `canvas_items` + `expand` | Scales cleanly from standard `16:9` displays to tall `20:9` phones (e.g. POCO X6 Pro) without clipping the board or stretching UI. |
+| **Adaptive 3D Camera** | `KEEP_WIDTH` (portrait) / `KEEP_HEIGHT` (landscape) | [`main.gd`](scripts/main/main.gd) dynamically adjusts Z distance and `keep_aspect` whenever the window resizes or rotates. |
+| **PBR 3D Pieces** | Stylized primitives + `clearcoat = 0.85` | Low-poly glossy candy/gem materials lit by a two-point directional rig (`KeyLight` + `FillLight`) with filmic tonemapping. |
+| **Unified Input** | `emulate_touch_from_mouse = true` | A single `InputEventScreenTouch` / `InputEventScreenDrag` handler drives both mobile touchscreens and desktop mouse testing identically. |
 
 ---
 
-## Estructura del Repositorio
+## Repository Structure
 
 ```text
 mobileGame/
-├── .gitattributes                       # Normalización LF multiplataforma
-├── .gitignore                           # Exclusiones de Godot 4 (.godot/, builds, export_presets.cfg)
-├── icon.svg                             # Ícono vectorial estilo gema 3D
-├── project.godot                        # Configuración central (Mobile Renderer, 1080x1920, Autoloads)
-├── README.md                            # Documentación técnica del repositorio
+├── .gitattributes                       # Cross-platform LF line ending normalization
+├── .gitignore                           # Godot 4 ignores (.godot/, builds, export_presets.cfg)
+├── icon.svg                             # Vector 3D gem application icon
+├── project.godot                        # Engine config (Mobile Renderer, 1080x1920, Autoloads)
+├── README.md                            # Technical documentation
 ├── assets/
-│   ├── audio/.gitkeep                   # Reservado para SFX dinámicos y BGM
-│   ├── materials/.gitkeep               # Reservado para shaders/materiales compartidos (.tres/.gdshader)
-│   ├── meshes/.gitkeep                  # Reservado para modelos 3D importados (.glb)
-│   └── ui/.gitkeep                      # Reservado para fuentes, iconos y paneles UI
+│   ├── audio/.gitkeep                   # Reserved for dynamic SFX and BGM
+│   ├── materials/.gitkeep               # Reserved for shared shaders/materials (.tres/.gdshader)
+│   ├── meshes/.gitkeep                  # Reserved for imported 3D assets (.glb)
+│   └── ui/.gitkeep                      # Reserved for fonts, icons, and UI themes
 ├── data/
 │   └── levels/
-│       └── level_001.json               # Definición de nivel 1 (8x8, 5 tipos, 25 movimientos)
+│       └── level_001.json               # Level 1 definition (8x8, 5 piece types, 25 moves)
 ├── scenes/
 │   └── main/
-│       └── main.tscn                    # Escena raíz: iluminación, Camera3D, BoardView3D y HUD
+│       └── main.tscn                    # Root scene: lighting, Camera3D, BoardView3D, and HUD
 ├── scripts/
 │   ├── autoload/
-│   │   └── game_state.gd                # Estado de sesión, puntaje, combos y condición de victoria/derrota
+│   │   └── game_state.gd                # Session state, scoring, combo multiplier, and win/loss signals
 │   ├── board/
-│   │   ├── board_view_3d.gd             # Raycasting a plano Z=0, FSM, tweens 3D y cascadas
-│   │   └── piece_3d.gd                  # Mallas 3D procedimentales, clearcoat PBR y animaciones
+│   │   ├── board_view_3d.gd             # Z=0 plane raycasting, FSM, 3D tweens, and cascades
+│   │   └── piece_3d.gd                  # Procedural 3D meshes, clearcoat PBR materials, and tweens
 │   ├── core/
-│   │   └── board_model.gd               # Lógica pura Match-3 (sin dependencias de escena)
+│   │   └── board_model.gd               # Pure Match-3 logic (scene-independent)
 │   ├── main/
-│   │   └── main.gd                      # Adaptación de aspecto de Camera3D y arranque de nivel
+│   │   └── main.gd                      # Adaptive Camera3D framing and level bootstrap
 │   ├── services/
-│   │   └── monetization_service.gd      # Fachada desacoplada para AdMob / Play Billing / StoreKit 2
+│   │   └── monetization_service.gd      # Decoupled stub/facade for AdMob / Play Billing / StoreKit 2
 │   └── ui/
-│       └── main_hud.gd                  # HUD reactivo conectado por señales a GameState
+│       └── main_hud.gd                  # Signal-driven HUD overlay
 └── tests/
-    └── test_board_model.gd              # Suite automatizada headless (SceneTree)
+    └── test_board_model.gd              # Automated headless SceneTree test suite
 ```
 
 ---
 
-## Esquema Data-Driven de Niveles y Puntuación
+## Data-Driven Level Schema & Scoring
 
-### Formato JSON de nivel (`data/levels/level_001.json`)
+### Level JSON Schema (`data/levels/level_001.json`)
 
 ```json
 {
@@ -149,66 +149,66 @@ mobileGame/
 }
 ```
 
-> `blocked_cells` acepta coordenadas `[col, row]` que crean huecos estructurales en el tablero; la gravedad detiene las piezas encima de cada celda `BLOCKED`.
+> `blocked_cells` accepts `[col, row]` coordinates to carve structural cutouts into the grid; column gravity halts falling pieces cleanly above every `BLOCKED` cell.
 
-### Clasificación de combinaciones y cálculo de puntaje
+### Match Classification & Scoring
 
-| Forma Detectada | Criterio Topológico | Bonus Base | Multiplicador de Cascada |
+| Detected Shape | Topological Criterion | Base Bonus | Cascade Multiplier |
 | :--- | :--- | :---: | :---: |
-| `LINE_3` | 3 piezas contiguas en fila o columna | `+0` | `1.0 + 0.25 * (combo - 1)` |
-| `LINE_4` | 4 piezas contiguas en línea | `+60` | `1.0 + 0.25 * (combo - 1)` |
-| `L_OR_T` | Intersección horizontal + vertical | `+100` | `1.0 + 0.25 * (combo - 1)` |
-| `LINE_5_PLUS` | 5 o más piezas contiguas en línea | `+180` | `1.0 + 0.25 * (combo - 1)` |
+| `LINE_3` | 3 contiguous pieces in a row or column | `+0` | `1.0 + 0.25 * (combo - 1)` |
+| `LINE_4` | 4 contiguous pieces in a line | `+60` | `1.0 + 0.25 * (combo - 1)` |
+| `L_OR_T` | Intersecting horizontal + vertical runs | `+100` | `1.0 + 0.25 * (combo - 1)` |
+| `LINE_5_PLUS` | 5 or more contiguous pieces in a line | `+180` | `1.0 + 0.25 * (combo - 1)` |
 
-Fórmula aplicada por grupo en [`GameState.add_match_score()`](scripts/autoload/game_state.gd):
+Per-group scoring formula implemented in [`GameState.add_match_score()`](scripts/autoload/game_state.gd):
 
-$$\text{Puntos} = \text{round}\Big((\text{celdas} \times 30 + \text{bonus}_{\text{forma}}) \times \big(1 + 0.25 \times (\text{combo} - 1)\big)\Big)$$
+$$\text{Score} = \text{round}\Big((\text{cells} \times 30 + \text{shape\_bonus}) \times \big(1 + 0.25 \times (\text{combo} - 1)\big)\Big)$$
 
 ---
 
-## Ejecución, Pruebas y Compilación Multiplataforma
+## Running, Testing & Cross-Platform Builds
 
-### 1. Probar y jugar en PC (Simulador Portrait 540×960)
+### 1. Playtest on PC (540×960 Portrait Simulator)
 
-Puedes ejecutar el juego directamente en ventana vertical usando Godot en modo autocontenido sin depender de un teléfono conectado:
+Run the game locally in a portrait desktop window using the self-contained Godot installation with no phone required:
 
 ```powershell
-# Abrir en el editor de Godot (F5 para ejecutar)
+# Open in the Godot Editor (press F5 to play)
 & "E:\Juegos instalados y programas\Godot\Godot_v4.7.2-stable_win64.exe" --path "E:\Juegos instalados y programas\mobileGame" --editor
 
-# O lanzar el juego directamente desde terminal
+# Or launch the playable scene directly from PowerShell
 & "E:\Juegos instalados y programas\Godot\Godot_v4.7.2-stable_win64.exe" --path "E:\Juegos instalados y programas\mobileGame"
 ```
 
-### 2. Pruebas automatizadas headless
+### 2. Automated Headless Tests
 
-Valida la lógica pura de `BoardModel` (generación sin matches, detección L/T, rollback, gravedad con bloqueos, *deadlock/reshuffle*) y la carga de escena/JSON sin abrir ventana gráfica:
+Verifies pure `BoardModel` logic (match-free generation, L/T detection, invalid swap rollback, blocked-cell gravity, deadlock/reshuffle recovery) as well as JSON and scene instantiation without spawning a GUI window:
 
 ```powershell
 & "E:\Juegos instalados y programas\Godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path "E:\Juegos instalados y programas\mobileGame" --script res://tests/test_board_model.gd
 ```
 
-### 3. Pruebas en Android real (POCO X6 Pro — One-Click Deploy)
+### 3. On-Device Android Testing (POCO X6 Pro — One-Click Deploy)
 
-1. En **Editor → Editor Settings → Export → Android**, configura **OpenJDK 17** y el **Android SDK**.
-2. En **Editor → Manage Export Templates**, descarga las plantillas oficiales de **Godot 4.7.2-stable** (gracias al archivo `_sc_`, se almacenan en `E:\Juegos instalados y programas\Godot\editor_data\`).
-3. En el **POCO X6 Pro** activa en *Opciones de desarrollador*: **Depuración USB** e **Instalar vía USB**.
-4. Conecta por cable USB y pulsa el icono de **Android (One-Click Deploy)** en la barra superior de Godot para compilar, instalar y perfilar directo en el dispositivo.
+1. Under **Editor → Editor Settings → Export → Android**, configure **OpenJDK 17** and the **Android SDK**.
+2. Open **Editor → Manage Export Templates** and download the official **Godot 4.7.2-stable** templates (stored inside `E:\Juegos instalados y programas\Godot\editor_data\` thanks to `_sc_`).
+3. On your **POCO X6 Pro**, enable **USB Debugging** and **Install via USB** under Developer Options.
+4. Connect via USB and click the **Android (One-Click Deploy)** icon in Godot's top toolbar to build, push, and profile directly on hardware.
 
-### 4. Compilación de ejecutables e instaladores
+### 4. Packaging Builds & Installers
 
-| Plataforma | Salida | Notas de empaquetado |
+| Target | Output | Packaging Notes |
 | :--- | :--- | :--- |
-| **Windows PC** | `.exe` + `.pck` | Exportación directa desde Windows; empaquetable en instalador `Setup.exe` con **Inno Setup**. |
-| **Android** | `.apk` / `.aab` | `.apk` para pruebas directas; `.aab` firmado con keystore para **Google Play Console**. |
-| **iOS** | Proyecto Xcode | Se exporta el proyecto desde Godot y se compila/firma en **macOS (Xcode)** o mediante runner macOS en **GitHub Actions**. |
+| **Windows PC** | `.exe` + `.pck` | Direct export from Windows; optionally wrapped into a `Setup.exe` installer via **Inno Setup**. |
+| **Android** | `.apk` / `.aab` | `.apk` for sideloaded QA builds; signed `.aab` bundle for **Google Play Console**. |
+| **iOS** | Xcode Project | Exported from Godot and compiled/code-signed via **macOS (Xcode)** or a macOS **GitHub Actions** runner. |
 
 ---
 
-## Hoja de Ruta de Ingeniería
+## Engineering Roadmap
 
-- [x] **Fase 0 — Fundación 3D & CI Local:** Motor Godot 4.7.2, pipeline Mobile 3D, arquitectura MVC + FSM, pruebas headless y carga JSON.
-- [ ] **Fase 1 — Piezas Especiales & Obstáculos:** Bombas rayadas (`LINE_4`), explosivas (`L_OR_T`), bomba arcoíris (`LINE_5_PLUS`), capas de hielo y gelatinas.
-- [ ] **Fase 2 — Game Feel (Juice) & Audio:** Shaders de brillo, partículas GPU (`GPUParticles3D`), audio procedural con *pitch* incremental en cascadas y vibración háptica (`Input.vibrate_handheld`).
-- [ ] **Fase 3 — Progresión & Herramientas:** Selector de niveles, guardado persistente encriptado (`user://`), sistema de estrellas y editor visual de niveles JSON.
-- [ ] **Fase 4 — Producción & Monetización:** Integración de **AdMob** (anuncios recompensados), **Google Play Billing** / **StoreKit 2** detrás de `MonetizationService` y telemetría.
+- [x] **Phase 0 — 3D Foundation & Local CI:** Godot 4.7.2 setup, Mobile 3D pipeline, MVC + FSM architecture, headless tests, and JSON level loading.
+- [ ] **Phase 1 — Special Pieces & Blockers:** Striped candies (`LINE_4`), wrapped bombs (`L_OR_T`), color bombs (`LINE_5_PLUS`), ice layers, and jelly blockers.
+- [ ] **Phase 2 — Game Feel (Juice) & Audio:** Glow shaders, `GPUParticles3D` bursts, pitch-escalating combo SFX, and mobile haptics (`Input.vibrate_handheld`).
+- [ ] **Phase 3 — Progression & Tooling:** Level map selector, encrypted local persistence (`user://`), star ratings, and a visual JSON level editor.
+- [ ] **Phase 4 — Release & Monetization:** **AdMob** rewarded ads, **Google Play Billing** / **StoreKit 2** wired behind `MonetizationService`, and analytics.
