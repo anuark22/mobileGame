@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <defs>
+    <radialGradient id="slimeBody" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#ffb2d4"/>
+      <stop offset="52%" stop-color="#ec5498"/>
+      <stop offset="100%" stop-color="#9e1e5a"/>
+    </radialGradient>
+    <radialGradient id="crownGold" cx="35%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#fff8c4"/>
+      <stop offset="55%" stop-color="#f5bb36"/>
+      <stop offset="100%" stop-color="#a8620c"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Star candy crown on top -->
+  <path d="M 48 6 L 54 17 L 66 19 L 57 27 L 59 39 L 48 33 L 37 39 L 39 27 L 30 19 L 42 17 Z" fill="url(#crownGold)" stroke="#5c2c06" stroke-width="2.6" stroke-linejoin="round"/>
+
+  <!-- Plump glossy slime candy body -->
+  <path d="M 16 62 C 14 36, 30 24, 48 24 C 66 24, 82 36, 80 62 C 79 79, 66 86, 48 86 C 30 86, 17 79, 16 62 Z" fill="url(#slimeBody)" stroke="#4f102c" stroke-width="3.2"/>
+  <!-- Top jelly highlight -->
+  <ellipse cx="36" cy="37" rx="13" ry="6.5" transform="rotate(-18 36 37)" fill="#ffffff" opacity="0.62"/>
+
+  <!-- Big cute eyes with bright catchlights -->
+  <circle cx="36" cy="54" r="6.5" fill="#1e0b16"/>
+  <circle cx="34" cy="51.8" r="2.5" fill="#ffffff"/>
+  <circle cx="38.2" cy="56" r="1.2" fill="#ffffff"/>
+
+  <circle cx="60" cy="54" r="6.5" fill="#1e0b16"/>
+  <circle cx="58" cy="51.8" r="2.5" fill="#ffffff"/>
+  <circle cx="62.2" cy="56" r="1.2" fill="#ffffff"/>
+
+  <!-- Rosy cheeks & cheerful smile -->
+  <ellipse cx="26" cy="62" rx="5.5" ry="3.4" fill="#ff9cc2" opacity="0.8"/>
+  <ellipse cx="70" cy="62" rx="5.5" ry="3.4" fill="#ff9cc2" opacity="0.8"/>
+  <path d="M 41 62 Q 48 69 55 62" stroke="#36091c" stroke-width="3" stroke-linecap="round"/>
+</svg>

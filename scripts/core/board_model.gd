@@ -12,6 +12,7 @@ var rows: int = 8
 var cols: int = 8
 var piece_types: int = 5
 var grid: Array = []
+var blockers: Array = []
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -26,7 +27,8 @@ func initialize(
 	p_cols: int,
 	p_piece_types: int,
 	blocked_cells: Array = [],
-	seed_value: int = -1
+	seed_value: int = -1,
+	blocker_cells: Array = []
 ) -> void:
 	rows = maxi(p_rows, 3)
 	cols = maxi(p_cols, 3)
@@ -37,10 +39,10 @@ func initialize(
 	else:
 		_rng.randomize()
 
-	_build_empty_grid(blocked_cells)
+	_build_empty_grid(blocked_cells, blocker_cells)
 
 	for _attempt: int in range(25):
-		_fill_playable_without_matches()
+		_fill_playable_without_matches(false)
 		if has_valid_moves():
 			return
 
@@ -67,17 +69,54 @@ func set_cell(pos: Vector2i, value: int) -> void:
 	grid[pos.y][pos.x] = value
 
 
+## Returns the blocker HP at pos (0 = unlocked, 1..2 = coated layers).
+func get_blocker(pos: Vector2i) -> int:
+	if not is_in_bounds(pos) or blockers.is_empty():
+		return 0
+	return blockers[pos.y][pos.x]
+
+
+## Sets the blocker HP at pos (clamped 0..2) on non-BLOCKED cells.
+func set_blocker(pos: Vector2i, hp: int) -> void:
+	if not is_in_bounds(pos) or blockers.is_empty():
+		return
+	if grid[pos.y][pos.x] == BLOCKED:
+		return
+	blockers[pos.y][pos.x] = clampi(hp, 0, 2)
+
+
+## Returns the number of cells still covered by destructible blockers.
+func get_remaining_blockers() -> int:
+	var count: int = 0
+	for r: int in range(rows):
+		for c: int in range(cols):
+			if blockers[r][c] > 0:
+				count += 1
+	return count
+
+
+## Returns the total remaining HP across all destructible blockers.
+func get_total_blocker_hp() -> int:
+	var total: int = 0
+	for r: int in range(rows):
+		for c: int in range(cols):
+			total += blockers[r][c]
+	return total
+
+
 ## Returns true when two cells are orthogonal neighbors (Manhattan distance == 1).
 func are_adjacent(a: Vector2i, b: Vector2i) -> bool:
 	var diff: Vector2i = (a - b).abs()
 	return diff.x + diff.y == 1
 
 
-## Returns true when two cells are in bounds, adjacent, and contain playable pieces.
+## Returns true when two cells are in bounds, adjacent, unlocked, and contain playable pieces.
 func can_swap(a: Vector2i, b: Vector2i) -> bool:
 	if not is_in_bounds(a) or not is_in_bounds(b):
 		return false
 	if not are_adjacent(a, b):
+		return false
+	if get_blocker(a) > 0 or get_blocker(b) > 0:
 		return false
 	return get_cell(a) >= 0 and get_cell(b) >= 0
 
@@ -96,16 +135,16 @@ func swap_cells(a: Vector2i, b: Vector2i) -> void:
 func find_match_groups() -> Array[Dictionary]:
 	var runs: Array[Dictionary] = []
 
-	# Horizontal runs (>= 3)
+	# Horizontal runs (>= 3, unlocked pieces only)
 	for r: int in range(rows):
 		var c: int = 0
 		while c < cols:
 			var p: int = grid[r][c]
-			if p < 0:
+			if p < 0 or blockers[r][c] > 0:
 				c += 1
 				continue
 			var end_c: int = c + 1
-			while end_c < cols and grid[r][end_c] == p:
+			while end_c < cols and grid[r][end_c] == p and blockers[r][end_c] == 0:
 				end_c += 1
 			if end_c - c >= 3:
 				var run_cells: Array[Vector2i] = []
@@ -119,16 +158,16 @@ func find_match_groups() -> Array[Dictionary]:
 				})
 			c = end_c
 
-	# Vertical runs (>= 3)
+	# Vertical runs (>= 3, unlocked pieces only)
 	for c: int in range(cols):
 		var r: int = 0
 		while r < rows:
 			var p: int = grid[r][c]
-			if p < 0:
+			if p < 0 or blockers[r][c] > 0:
 				r += 1
 				continue
 			var end_r: int = r + 1
-			while end_r < rows and grid[end_r][c] == p:
+			while end_r < rows and grid[end_r][c] == p and blockers[end_r][c] == 0:
 				end_r += 1
 			if end_r - r >= 3:
 				var run_cells: Array[Vector2i] = []
@@ -264,7 +303,63 @@ func clear_cells(cells: Array[Vector2i]) -> int:
 	return cleared
 
 
-## Collapses pieces downward within each column while respecting BLOCKED cells.
+## Returns all unlocked board positions currently holding the specified playable piece_type.
+func find_cells_of_type(piece_type: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if piece_type < 0:
+		return result
+	for r: int in range(rows):
+		for c: int in range(cols):
+			if grid[r][c] == piece_type and blockers[r][c] == 0:
+				result.append(Vector2i(c, r))
+	return result
+
+
+## Damages any coated blocker cells orthogonally adjacent to cleared_cells by 1 HP.
+## Returns Array of {"pos": Vector2i, "old_hp": int, "new_hp": int}.
+func damage_adjacent_blockers(cleared_cells: Array[Vector2i]) -> Array[Dictionary]:
+	var hit_set: Dictionary = {}
+	var events: Array[Dictionary] = []
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+
+	for cell: Vector2i in cleared_cells:
+		for d: Vector2i in dirs:
+			var nb: Vector2i = cell + d
+			if is_in_bounds(nb) and blockers[nb.y][nb.x] > 0 and not hit_set.has(nb):
+				hit_set[nb] = true
+
+	for key in hit_set.keys():
+		var pos: Vector2i = key as Vector2i
+		var old_hp: int = blockers[pos.y][pos.x]
+		var new_hp: int = maxi(old_hp - 1, 0)
+		blockers[pos.y][pos.x] = new_hp
+		events.append({
+			"pos": pos,
+			"old_hp": old_hp,
+			"new_hp": new_hp,
+		})
+
+	return events
+
+
+## Directly damages a blocker cell by dmg HP (e.g. from Martillo Dulce).
+func damage_blocker_at(pos: Vector2i, dmg: int = 1) -> Dictionary:
+	if not is_in_bounds(pos) or blockers.is_empty():
+		return {"damaged": false, "pos": pos, "old_hp": 0, "new_hp": 0}
+	var old_hp: int = blockers[pos.y][pos.x]
+	if old_hp <= 0:
+		return {"damaged": false, "pos": pos, "old_hp": 0, "new_hp": 0}
+	var new_hp: int = maxi(old_hp - maxi(dmg, 1), 0)
+	blockers[pos.y][pos.x] = new_hp
+	return {
+		"damaged": true,
+		"pos": pos,
+		"old_hp": old_hp,
+		"new_hp": new_hp,
+	}
+
+
+## Collapses pieces downward within each column while respecting BLOCKED and coated cells.
 ## Returns Array of {"from": Vector2i, "to": Vector2i, "piece_type": int}.
 func apply_gravity() -> Array[Dictionary]:
 	var moves: Array[Dictionary] = []
@@ -272,7 +367,7 @@ func apply_gravity() -> Array[Dictionary]:
 		var write_row: int = rows - 1
 		for r: int in range(rows - 1, -1, -1):
 			var val: int = grid[r][c]
-			if val == BLOCKED:
+			if val == BLOCKED or blockers[r][c] > 0:
 				write_row = r - 1
 			elif val >= 0:
 				if r != write_row:
@@ -327,21 +422,85 @@ func has_valid_moves() -> bool:
 	return not find_hint_move().is_empty()
 
 
-## Reshuffles playable pieces on deadlock until no matches exist and a valid move exists.
+## Evaluates valid swaps and returns the highest-value hint [a, b], prioritizing
+## moves adjacent to destructible blockers and 4+/L/T combos.
+func find_smart_hint_move() -> Array[Vector2i]:
+	var best_pair: Array[Vector2i] = []
+	var best_score: int = -1
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+
+	for r: int in range(rows):
+		for c: int in range(cols):
+			var pos := Vector2i(c, r)
+			if get_cell(pos) < 0:
+				continue
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var nb: Vector2i = pos + step
+				if not can_swap(pos, nb) or get_cell(pos) == get_cell(nb):
+					continue
+				swap_cells(pos, nb)
+				var groups: Array[Dictionary] = find_match_groups()
+				if not groups.is_empty():
+					var candidate_score: int = 0
+					for g: Dictionary in groups:
+						var g_cells: Array[Vector2i] = g["cells"]
+						var shape: String = str(g["shape"])
+						candidate_score += 10 + g_cells.size() * 4
+						if shape == "L_OR_T" or g_cells.size() >= 4:
+							candidate_score += 30
+						for mc: Vector2i in g_cells:
+							for d: Vector2i in dirs:
+								if get_blocker(mc + d) > 0:
+									candidate_score += 100
+					if candidate_score > best_score:
+						best_score = candidate_score
+						best_pair = [pos, nb]
+				swap_cells(pos, nb)
+
+	return best_pair
+
+
+## Loads a deterministic custom grid + optional blockers (ideal for interactive tutorial stages).
+func load_custom_grid(custom_grid: Array, custom_blockers: Array = [], p_piece_types: int = 5) -> void:
+	rows = custom_grid.size()
+	cols = (custom_grid[0] as Array).size() if rows > 0 else 0
+	piece_types = clampi(p_piece_types, 3, 6)
+	grid.clear()
+	blockers.clear()
+
+	for r: int in range(rows):
+		var src: Array = custom_grid[r] as Array
+		var row_arr: Array[int] = []
+		var blk_arr: Array[int] = []
+		for c: int in range(cols):
+			row_arr.append(int(src[c]))
+			blk_arr.append(0)
+		grid.append(row_arr)
+		blockers.append(blk_arr)
+
+	for b_item in custom_blockers:
+		if b_item is Array and (b_item as Array).size() >= 2:
+			var arr: Array = b_item as Array
+			var b_pos := Vector2i(int(arr[0]), int(arr[1]))
+			var hp: int = int(arr[2]) if arr.size() >= 3 else 1
+			set_blocker(b_pos, hp)
+
+
+## Reshuffles unlocked playable pieces on deadlock until no matches exist and a valid move exists.
 func reshuffle() -> bool:
 	var positions: Array[Vector2i] = []
 	var values: Array[int] = []
 
 	for r: int in range(rows):
 		for c: int in range(cols):
-			if grid[r][c] >= 0:
+			if grid[r][c] >= 0 and blockers[r][c] == 0:
 				positions.append(Vector2i(c, r))
 				values.append(grid[r][c])
 
 	if positions.size() < 3:
 		return false
 
-	# First try pure permutations of existing pieces.
+	# First try pure permutations of existing unlocked pieces.
 	for _attempt: int in range(40):
 		_shuffle_int_array(values)
 		for i: int in range(positions.size()):
@@ -350,22 +509,28 @@ func reshuffle() -> bool:
 		if find_match_groups().is_empty() and has_valid_moves():
 			return true
 
-	# Fallback: regenerate playable cells if existing multiset cannot satisfy constraints.
+	# Fallback: regenerate unlocked cells if existing multiset cannot satisfy constraints.
 	for _attempt: int in range(20):
-		_fill_playable_without_matches()
+		_fill_playable_without_matches(true)
 		if has_valid_moves():
 			return true
 
 	return false
 
 
-func _build_empty_grid(blocked_cells: Array) -> void:
+func _build_empty_grid(blocked_cells: Array, blocker_cells: Array = []) -> void:
 	grid.clear()
+	blockers.clear()
 	for _r: int in range(rows):
 		var row_arr: Array[int] = []
 		row_arr.resize(cols)
 		row_arr.fill(EMPTY)
 		grid.append(row_arr)
+
+		var blk_arr: Array[int] = []
+		blk_arr.resize(cols)
+		blk_arr.fill(0)
+		blockers.append(blk_arr)
 
 	for item in blocked_cells:
 		var pos: Vector2i = Vector2i(-1, -1)
@@ -376,16 +541,32 @@ func _build_empty_grid(blocked_cells: Array) -> void:
 		if is_in_bounds(pos):
 			grid[pos.y][pos.x] = BLOCKED
 
+	for b_item in blocker_cells:
+		var b_pos: Vector2i = Vector2i(-1, -1)
+		var hp: int = 1
+		if b_item is Array and b_item.size() >= 2:
+			b_pos = Vector2i(int(b_item[0]), int(b_item[1]))
+			if b_item.size() >= 3:
+				hp = clampi(int(b_item[2]), 1, 2)
+		elif b_item is Dictionary:
+			var bd: Dictionary = b_item as Dictionary
+			b_pos = Vector2i(int(bd.get("col", -1)), int(bd.get("row", -1)))
+			hp = clampi(int(bd.get("hp", 1)), 1, 2)
+		if is_in_bounds(b_pos) and grid[b_pos.y][b_pos.x] != BLOCKED:
+			blockers[b_pos.y][b_pos.x] = hp
 
-func _fill_playable_without_matches() -> void:
+
+func _fill_playable_without_matches(preserve_locked: bool = false) -> void:
 	for r: int in range(rows):
 		for c: int in range(cols):
 			if grid[r][c] == BLOCKED:
 				continue
+			if preserve_locked and blockers[r][c] > 0 and grid[r][c] >= 0:
+				continue
 			var candidates: Array[int] = []
 			for t: int in range(piece_types):
-				var match_left: bool = c >= 2 and grid[r][c - 1] == t and grid[r][c - 2] == t
-				var match_up: bool = r >= 2 and grid[r - 1][c] == t and grid[r - 2][c] == t
+				var match_left: bool = c >= 2 and blockers[r][c - 1] == 0 and blockers[r][c - 2] == 0 and grid[r][c - 1] == t and grid[r][c - 2] == t
+				var match_up: bool = r >= 2 and blockers[r - 1][c] == 0 and blockers[r - 2][c] == 0 and grid[r - 1][c] == t and grid[r - 2][c] == t
 				if not match_left and not match_up:
 					candidates.append(t)
 			if candidates.is_empty():
@@ -407,16 +588,16 @@ func _would_swap_match(a: Vector2i, b: Vector2i) -> bool:
 
 func _has_match_at(pos: Vector2i) -> bool:
 	var p: int = get_cell(pos)
-	if p < 0:
+	if p < 0 or get_blocker(pos) > 0:
 		return false
 
 	var h_count: int = 1
 	var cx: int = pos.x - 1
-	while cx >= 0 and grid[pos.y][cx] == p:
+	while cx >= 0 and grid[pos.y][cx] == p and blockers[pos.y][cx] == 0:
 		h_count += 1
 		cx -= 1
 	cx = pos.x + 1
-	while cx < cols and grid[pos.y][cx] == p:
+	while cx < cols and grid[pos.y][cx] == p and blockers[pos.y][cx] == 0:
 		h_count += 1
 		cx += 1
 	if h_count >= 3:
@@ -424,11 +605,11 @@ func _has_match_at(pos: Vector2i) -> bool:
 
 	var v_count: int = 1
 	var cy: int = pos.y - 1
-	while cy >= 0 and grid[cy][pos.x] == p:
+	while cy >= 0 and grid[cy][pos.x] == p and blockers[cy][pos.x] == 0:
 		v_count += 1
 		cy -= 1
 	cy = pos.y + 1
-	while cy < rows and grid[cy][pos.x] == p:
+	while cy < rows and grid[cy][pos.x] == p and blockers[cy][pos.x] == 0:
 		v_count += 1
 		cy += 1
 	return v_count >= 3

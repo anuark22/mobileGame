@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 96" fill="none">
+  <defs>
+    <linearGradient id="chocoGlaze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6e361c"/>
+      <stop offset="45%" stop-color="#48200f"/>
+      <stop offset="100%" stop-color="#2a1107"/>
+    </linearGradient>
+    <linearGradient id="caramelTrim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f7c85c"/>
+      <stop offset="50%" stop-color="#e39228"/>
+      <stop offset="100%" stop-color="#f7c85c"/>
+    </linearGradient>
+    <linearGradient id="cityTower" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#874828"/>
+      <stop offset="100%" stop-color="#401e10"/>
+    </linearGradient>
+    <radialGradient id="goldStud" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#fff4bf"/>
+      <stop offset="55%" stop-color="#f0ad32"/>
+      <stop offset="100%" stop-color="#9c5a0c"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Left & right mini chocolate candy-city towers flanking the top corners -->
+  <g stroke="#240f06" stroke-width="2.5">
+    <rect x="26" y="10" width="44" height="54" rx="7" fill="url(#cityTower)"/>
+    <rect x="74" y="20" width="32" height="40" rx="6" fill="url(#cityTower)"/>
+    <rect x="890" y="10" width="44" height="54" rx="7" fill="url(#cityTower)"/>
+    <rect x="854" y="20" width="32" height="40" rx="6" fill="url(#cityTower)"/>
+  </g>
+  <!-- Warm glowing marquee city windows -->
+  <g fill="#ffdf7e">
+    <rect x="35" y="18" width="9" height="9" rx="2"/>
+    <rect x="51" y="18" width="9" height="9" rx="2"/>
+    <rect x="35" y="32" width="9" height="9" rx="2"/>
+    <rect x="51" y="32" width="9" height="9" rx="2"/>
+    <rect x="82" y="26" width="7" height="7" rx="2"/>
+    <rect x="93" y="26" width="7" height="7" rx="2"/>
+    <rect x="899" y="18" width="9" height="9" rx="2"/>
+    <rect x="915" y="18" width="9" height="9" rx="2"/>
+    <rect x="899" y="32" width="9" height="9" rx="2"/>
+    <rect x="915" y="32" width="9" height="9" rx="2"/>
+    <rect x="862" y="26" width="7" height="7" rx="2"/>
+    <rect x="873" y="26" width="7" height="7" rx="2"/>
+  </g>
+
+  <!-- Glossy melted chocolate awning with smooth drips along top rim -->
+  <path d="M 14 42 C 14 20, 32 16, 60 16 L 900 16 C 928 16, 946 20, 946 42 L 946 56 C 930 74, 912 72, 902 52 C 892 38, 874 38, 864 56 C 854 78, 834 78, 824 54 C 814 38, 780 38, 770 50 C 756 64, 738 64, 728 46 C 705 34, 650 36, 620 48 C 605 60, 585 60, 576 44 C 545 34, 498 34, 480 54 C 468 68, 452 68, 442 52 C 425 36, 395 36, 378 46 C 366 60, 348 60, 338 46 C 308 36, 250 34, 224 50 C 212 66, 194 66, 184 52 C 170 38, 146 38, 134 56 C 122 78, 102 76, 94 54 C 84 38, 66 38, 56 54 C 44 74, 24 74, 14 56 Z" fill="url(#chocoGlaze)" stroke="#240e06" stroke-width="3"/>
+
+  <!-- Glossy specular chocolate ribbon & caramel marquee studs -->
+  <path d="M 38 24 L 922 24" stroke="url(#caramelTrim)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 48 31 L 912 31" stroke="#b97b50" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+  <g>
+    <circle cx="140" cy="24" r="6" fill="url(#goldStud)"/>
+    <circle cx="260" cy="24" r="6" fill="url(#goldStud)"/>
+    <circle cx="380" cy="24" r="6" fill="url(#goldStud)"/>
+    <circle cx="480" cy="24" r="7.5" fill="url(#goldStud)"/>
+    <circle cx="580" cy="24" r="6" fill="url(#goldStud)"/>
+    <circle cx="700" cy="24" r="6" fill="url(#goldStud)"/>
+    <circle cx="820" cy="24" r="6" fill="url(#goldStud)"/>
+    <!-- Crisp sprinkles -->
+    <rect x="305" y="29" width="12" height="5" rx="2.5" transform="rotate(-18 311 31)" fill="#ff5a76"/>
+    <rect x="645" y="29" width="12" height="5" rx="2.5" transform="rotate(20 651 31)" fill="#4ed1ea"/>
+    <rect x="498" y="34" width="12" height="5" rx="2.5" transform="rotate(-12 504 36)" fill="#62df84"/>
+  </g>
+</svg>

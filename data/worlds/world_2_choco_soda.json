@@ -1,0 +1,46 @@
+{
+  "world_id": 2,
+  "world_index": 1,
+  "theme_id": "choco_soda",
+  "name": "ChocoFizz",
+  "subtitle": "Ciudad Chocolate y Ríos de Cacao",
+  "backgrounds": [
+    "res://assets/backgrounds/world2_bg1.png",
+    "res://assets/backgrounds/world2_bg2.png",
+    "res://assets/backgrounds/world2_bg3.png"
+  ],
+  "sky": {
+    "top": "#261318",
+    "horizon": "#6e3326",
+    "ground": "#180b09",
+    "ambient": "#ebd1b7",
+    "ambient_energy": 0.60,
+    "key_color": "#f0d3ad"
+  },
+  "board": {
+    "frame": "#5a3522",
+    "tile_a": "#47291c",
+    "tile_b": "#361e14"
+  },
+  "hud": {
+    "bar_bg": "#331a11eb",
+    "bar_border": "#b88240",
+    "panel_bg": "#3a1e14f7",
+    "accent": "#e8b44c",
+    "btn_bg": "#b83548",
+    "btn_hover": "#cf4a5d",
+    "text_muted": "#dfc0a5"
+  },
+  "levels": [
+    { "id": 11, "world_level": 1, "name": "Avenida Cacao", "difficulty": "normal", "rows": 8, "cols": 7, "piece_types": 5, "max_moves": 24, "target_score": 1850, "blocked_cells": [[0,0],[6,0],[0,7],[6,7],[3,3]], "blocker_cells": [] },
+    { "id": 12, "world_level": 2, "name": "Burbujas Altas", "difficulty": "normal", "rows": 9, "cols": 6, "piece_types": 5, "max_moves": 22, "target_score": 2050, "blocked_cells": [[2,2],[3,2],[2,6],[3,6]], "blocker_cells": [] },
+    { "id": 13, "world_level": 3, "name": "Árbol de Chocolate", "difficulty": "normal", "rows": 8, "cols": 8, "piece_types": 5, "max_moves": 20, "target_score": 2250, "blocked_cells": [[3,1],[4,1],[2,2],[3,2],[4,2],[5,2],[3,3],[4,3],[3,4],[4,4]], "blocker_cells": [[2,4,1],[5,4,1],[2,5,1],[5,5,1]] },
+    { "id": 14, "world_level": 4, "name": "Fábrica Ancha", "difficulty": "medium", "rows": 7, "cols": 9, "piece_types": 6, "max_moves": 18, "target_score": 2550, "blocked_cells": [[0,0],[8,0],[0,6],[8,6],[4,2],[4,3],[4,4]], "blocker_cells": [] },
+    { "id": 15, "world_level": 5, "name": "Río Fundido", "difficulty": "medium", "rows": 9, "cols": 7, "piece_types": 6, "max_moves": 17, "target_score": 2700, "blocked_cells": [[1,2],[1,3],[1,4],[5,2],[5,3],[5,4],[3,6]], "blocker_cells": [[2,3,1],[4,3,1],[3,3,2],[3,4,1],[2,6,1],[4,6,1]] },
+    { "id": 16, "world_level": 6, "name": "Cascada Cola", "difficulty": "medium", "rows": 8, "cols": 8, "piece_types": 6, "max_moves": 16, "target_score": 2850, "blocked_cells": [[0,3],[0,4],[7,3],[7,4],[2,1],[5,1],[2,6],[5,6]], "blocker_cells": [] },
+    { "id": 17, "world_level": 7, "name": "Doble Trufa", "difficulty": "medium", "rows": 9, "cols": 7, "piece_types": 6, "max_moves": 15, "target_score": 2950, "blocked_cells": [[0,0],[1,0],[5,0],[6,0],[2,4],[3,4],[4,4],[0,8],[6,8]], "blocker_cells": [[2,3,1],[4,3,1],[2,5,2],[4,5,2],[3,5,1],[3,3,1]] },
+    { "id": 18, "world_level": 8, "name": "Palacio Cacao", "difficulty": "hard", "rows": 8, "cols": 8, "piece_types": 6, "max_moves": 14, "target_score": 3150, "blocked_cells": [[0,0],[7,0],[0,7],[7,7],[3,0],[4,0],[2,3],[5,3],[2,4],[5,4]], "blocker_cells": [[3,3,2],[4,3,2],[3,4,2],[4,4,2],[3,5,1],[4,5,1]] },
+    { "id": 19, "world_level": 9, "name": "Bóveda Caramelo", "difficulty": "hard", "rows": 9, "cols": 7, "piece_types": 6, "max_moves": 13, "target_score": 3300, "blocked_cells": [[1,1],[5,1],[1,4],[5,4],[1,7],[5,7],[3,2],[3,6]], "blocker_cells": [[2,4,2],[4,4,2],[3,3,2],[3,5,1],[2,2,1],[4,2,1]] },
+    { "id": 20, "world_level": 10, "name": "Gran Efervescencia", "difficulty": "hard", "rows": 8, "cols": 8, "piece_types": 6, "max_moves": 12, "target_score": 3450, "blocked_cells": [[0,0],[1,0],[6,0],[7,0],[0,1],[7,1],[3,3],[4,3],[3,4],[4,4],[0,7],[7,7]], "blocker_cells": [[2,3,2],[5,3,2],[2,4,2],[5,4,2],[3,2,1],[4,2,1],[3,5,1],[4,5,1]] }
+  ]
+}

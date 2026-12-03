@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="gloveGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#ffeccf"/>
+      <stop offset="100%" stop-color="#e8c390"/>
+    </linearGradient>
+  </defs>
+  <!-- Soft golden tap halo at index fingertip -->
+  <circle cx="24" cy="13" r="11" fill="#ffe16e" opacity="0.35"/>
+  <circle cx="24" cy="13" r="7" stroke="#ffe785" stroke-width="2.5" opacity="0.85"/>
+  <!-- Cute cartoon pointing hand -->
+  <path d="M 18 33 L 18 14 C 18 9.5, 29 9.5, 29 14 L 29 27 C 31 24.5, 36.5 25, 36.5 29 C 38.5 26.8, 44 27.2, 44 31.2 C 46.2 29.2, 51 30.5, 51 34.8 L 51 43 C 51 51.5, 43.5 57, 34 57 C 24.5 57, 17 50.5, 14 43 C 11.5 37.5, 15 33, 18 33 Z" fill="url(#gloveGrad)" stroke="#361c0f" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- Finger creases & specular -->
+  <path d="M 29 27 L 29 34 M 36.5 29 L 36.5 36 M 44 31.2 L 44 38" stroke="#c89a6a" stroke-width="2.2" stroke-linecap="round"/>
+  <ellipse cx="22.5" cy="15" rx="2.5" ry="4" fill="#ffffff" opacity="0.8"/>
+</svg>

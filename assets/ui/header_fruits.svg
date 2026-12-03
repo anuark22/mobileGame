@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 96" fill="none">
+  <defs>
+    <linearGradient id="woodGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8b542f"/>
+      <stop offset="55%" stop-color="#5d341a"/>
+      <stop offset="100%" stop-color="#3c200e"/>
+    </linearGradient>
+    <linearGradient id="leafLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7ce368"/>
+      <stop offset="55%" stop-color="#34a84f"/>
+      <stop offset="100%" stop-color="#19662d"/>
+    </linearGradient>
+    <linearGradient id="leafDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#57cc58"/>
+      <stop offset="100%" stop-color="#1d6d34"/>
+    </linearGradient>
+    <radialGradient id="berryRed" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#ff9ea8"/>
+      <stop offset="38%" stop-color="#e33452"/>
+      <stop offset="100%" stop-color="#7c1026"/>
+    </radialGradient>
+    <radialGradient id="goldBud" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#fff4b0"/>
+      <stop offset="50%" stop-color="#f2b830"/>
+      <stop offset="100%" stop-color="#9e6410"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Left sculpted vine branch gripping top-left corner -->
+  <path d="M 10 92 C 12 46, 36 24, 96 20 C 175 15, 250 32, 340 24 C 245 38, 170 28, 92 34 C 52 38, 30 56, 28 92 Z" fill="url(#woodGrad)" stroke="#2a1408" stroke-width="3"/>
+  <!-- Right sculpted vine branch gripping top-right corner -->
+  <path d="M 950 92 C 948 46, 924 24, 864 20 C 785 15, 710 32, 620 24 C 715 38, 790 28, 868 34 C 908 38, 930 56, 932 92 Z" fill="url(#woodGrad)" stroke="#2a1408" stroke-width="3"/>
+  <!-- Center arching canopy vine -->
+  <path d="M 328 24 C 415 8, 545 8, 632 24 C 545 20, 415 20, 328 24 Z" fill="url(#woodGrad)" stroke="#2a1408" stroke-width="2.5"/>
+
+  <!-- Left cluster sculpted leaves -->
+  <g stroke="#144d22" stroke-width="2.2">
+    <path d="M 40 44 C 14 22, 18 4, 54 6 C 72 22, 64 42, 40 44 Z" fill="url(#leafLight)"/>
+    <path d="M 62 32 C 80 6, 114 4, 128 26 C 104 42, 76 42, 62 32 Z" fill="url(#leafDark)"/>
+    <path d="M 134 26 C 156 4, 198 6, 212 28 C 186 42, 152 40, 134 26 Z" fill="url(#leafLight)"/>
+    <path d="M 22 66 C 0 56, 2 34, 28 40 C 38 52, 32 66, 22 66 Z" fill="url(#leafDark)"/>
+    <path d="M 225 26 C 248 10, 284 12, 294 30 C 272 40, 242 38, 225 26 Z" fill="url(#leafDark)"/>
+  </g>
+  <!-- Center-top small leaves -->
+  <g stroke="#144d22" stroke-width="2">
+    <path d="M 412 16 C 434 2, 464 4, 474 20 C 452 28, 428 26, 412 16 Z" fill="url(#leafLight)"/>
+    <path d="M 548 16 C 526 2, 496 4, 486 20 C 508 28, 532 26, 548 16 Z" fill="url(#leafDark)"/>
+  </g>
+  <!-- Right cluster sculpted leaves -->
+  <g stroke="#144d22" stroke-width="2.2">
+    <path d="M 920 44 C 946 22, 942 4, 906 6 C 888 22, 896 42, 920 44 Z" fill="url(#leafLight)"/>
+    <path d="M 898 32 C 880 6, 846 4, 832 26 C 856 42, 884 42, 898 32 Z" fill="url(#leafDark)"/>
+    <path d="M 826 26 C 804 4, 762 6, 748 28 C 774 42, 808 40, 826 26 Z" fill="url(#leafLight)"/>
+    <path d="M 938 66 C 960 56, 958 34, 932 40 C 922 52, 928 66, 938 66 Z" fill="url(#leafDark)"/>
+    <path d="M 735 26 C 712 10, 676 12, 666 30 C 688 40, 718 38, 735 26 Z" fill="url(#leafDark)"/>
+  </g>
+
+  <!-- Glossy candy berries & forest blossoms -->
+  <g>
+    <circle cx="54" cy="36" r="10.5" fill="url(#berryRed)" stroke="#4c0915" stroke-width="2"/>
+    <circle cx="50.5" cy="32.5" r="3" fill="#ffffff" opacity="0.85"/>
+    <circle cx="72" cy="44" r="8.5" fill="url(#berryRed)" stroke="#4c0915" stroke-width="2"/>
+    <circle cx="69.5" cy="41" r="2.5" fill="#ffffff" opacity="0.85"/>
+    <circle cx="176" cy="30" r="8" fill="url(#goldBud)" stroke="#623c08" stroke-width="1.8"/>
+    <circle cx="173.5" cy="27.5" r="2.4" fill="#ffffff" opacity="0.85"/>
+    <circle cx="480" cy="18" r="9.5" fill="url(#berryRed)" stroke="#4c0915" stroke-width="2"/>
+    <circle cx="477" cy="15" r="2.8" fill="#ffffff" opacity="0.85"/>
+    <circle cx="784" cy="30" r="8" fill="url(#goldBud)" stroke="#623c08" stroke-width="1.8"/>
+    <circle cx="781.5" cy="27.5" r="2.4" fill="#ffffff" opacity="0.85"/>
+    <circle cx="906" cy="36" r="10.5" fill="url(#berryRed)" stroke="#4c0915" stroke-width="2"/>
+    <circle cx="902.5" cy="32.5" r="3" fill="#ffffff" opacity="0.85"/>
+    <circle cx="888" cy="44" r="8.5" fill="url(#berryRed)" stroke="#4c0915" stroke-width="2"/>
+    <circle cx="885.5" cy="41" r="2.5" fill="#ffffff" opacity="0.85"/>
+  </g>
+</svg>

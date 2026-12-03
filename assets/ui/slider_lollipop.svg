@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="none">
+  <defs>
+    <radialGradient id="popBase" cx="35%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#ff9ec8"/>
+      <stop offset="55%" stop-color="#ee3f86"/>
+      <stop offset="100%" stop-color="#9e1754"/>
+    </radialGradient>
+  </defs>
+  <circle cx="22" cy="23" r="19" fill="#1b0b12" opacity="0.45"/>
+  <circle cx="22" cy="21" r="18" fill="url(#popBase)" stroke="#fff0c8" stroke-width="3"/>
+  <!-- Candy swirl spiral -->
+  <path d="M 22 21 C 22 17, 27 17, 27 21 C 27 27, 16 27, 16 20 C 16 12, 31 12, 31 21 C 31 30, 14 31, 13 21" stroke="#fff6ea" stroke-width="3" stroke-linecap="round"/>
+  <!-- Glossy specular dot -->
+  <ellipse cx="16" cy="13" rx="5.5" ry="3.2" transform="rotate(-24 16 13)" fill="#ffffff" opacity="0.72"/>
+</svg>

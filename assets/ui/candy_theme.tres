@@ -1,0 +1,29 @@
+[gd_resource type="Theme" load_steps=4 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/Fredoka-Bold.ttf" id="1_fredoka"]
+
+[sub_resource type="SystemFont" id="SystemFont_fallback"]
+font_names = PackedStringArray("Segoe UI Symbol", "Segoe UI Emoji", "Noto Sans Symbols", "Noto Color Emoji", "Roboto", "Sans-Serif")
+
+[sub_resource type="FontVariation" id="FontVariation_candy_bold"]
+base_font = ExtResource("1_fredoka")
+fallbacks = Array[Font]([SubResource("SystemFont_fallback")])
+spacing_space = 1
+
+[resource]
+default_font = SubResource("FontVariation_candy_bold")
+default_font_size = 20
+Button/colors/font_color = Color(1, 0.99, 0.97, 1)
+Button/colors/font_hover_color = Color(1, 1, 0.95, 1)
+Button/colors/font_outline_color = Color(0.08, 0.03, 0.05, 0.9)
+Button/colors/font_pressed_color = Color(0.94, 0.9, 0.86, 1)
+Button/constants/outline_size = 3
+CheckButton/colors/font_outline_color = Color(0.08, 0.03, 0.05, 0.85)
+CheckButton/constants/outline_size = 2
+Label/colors/font_outline_color = Color(0.08, 0.03, 0.05, 0.88)
+Label/colors/font_shadow_color = Color(0.04, 0.01, 0.03, 0.52)
+Label/constants/outline_size = 2
+Label/constants/shadow_offset_x = 0
+Label/constants/shadow_offset_y = 2
+OptionButton/colors/font_outline_color = Color(0.08, 0.03, 0.05, 0.88)
+OptionButton/constants/outline_size = 3

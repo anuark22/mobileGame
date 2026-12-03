@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 96" fill="none">
+  <defs>
+    <linearGradient id="cloudPastel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7ecff" stop-opacity="0.96"/>
+      <stop offset="65%" stop-color="#dbc2f0" stop-opacity="0.90"/>
+      <stop offset="100%" stop-color="#b48cd4" stop-opacity="0.82"/>
+    </linearGradient>
+    <linearGradient id="cloudPink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffeef7" stop-opacity="0.94"/>
+      <stop offset="70%" stop-color="#eabde0" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#c38eb9" stop-opacity="0.80"/>
+    </linearGradient>
+    <radialGradient id="starPearl" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#fff8d6"/>
+      <stop offset="60%" stop-color="#f7c863"/>
+      <stop offset="100%" stop-color="#c88435"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Soft layered pastel cloud puffs crowning top edge and corners -->
+  <g stroke="#8e65b2" stroke-width="2">
+    <circle cx="52" cy="50" r="32" fill="url(#cloudPink)"/>
+    <circle cx="92" cy="38" r="30" fill="url(#cloudPastel)"/>
+    <circle cx="144" cy="36" r="24" fill="url(#cloudPink)"/>
+    <circle cx="204" cy="32" r="20" fill="url(#cloudPastel)"/>
+
+    <circle cx="908" cy="50" r="32" fill="url(#cloudPink)"/>
+    <circle cx="868" cy="38" r="30" fill="url(#cloudPastel)"/>
+    <circle cx="816" cy="36" r="24" fill="url(#cloudPink)"/>
+    <circle cx="756" cy="32" r="20" fill="url(#cloudPastel)"/>
+
+    <circle cx="430" cy="24" r="20" fill="url(#cloudPastel)"/>
+    <circle cx="480" cy="22" r="24" fill="url(#cloudPink)"/>
+    <circle cx="530" cy="24" r="20" fill="url(#cloudPastel)"/>
+  </g>
+  <!-- Continuous front soft cloud crest -->
+  <path d="M 18 58 Q 55 24 102 36 Q 150 18 205 32 Q 280 20 355 28 Q 420 12 480 22 Q 540 12 605 28 Q 680 20 755 32 Q 810 18 858 36 Q 905 24 942 58 Q 920 66 890 46 Q 830 42 760 44 Q 630 40 480 42 Q 330 40 200 44 Q 130 42 70 46 Q 40 66 18 58 Z" fill="url(#cloudPastel)" stroke="#9b72bd" stroke-width="2" opacity="0.92"/>
+
+  <!-- Delicate glowing 4-point sugar stars -->
+  <path d="M 88 22 L 91 30 L 99 33 L 91 36 L 88 44 L 85 36 L 77 33 L 85 30 Z" fill="url(#starPearl)"/>
+  <path d="M 480 10 L 483 18 L 491 21 L 483 24 L 480 32 L 477 24 L 469 21 L 477 18 Z" fill="url(#starPearl)"/>
+  <path d="M 872 22 L 875 30 L 883 33 L 875 36 L 872 44 L 869 36 L 861 33 L 869 30 Z" fill="url(#starPearl)"/>
+</svg>
