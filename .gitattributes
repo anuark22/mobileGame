@@ -1,0 +1,11 @@
+# Normalize line endings across Windows/Linux/macOS
+* text=auto
+
+*.gd text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.svg text eol=lf
+*.cfg text eol=lf
+project.godot text eol=lf

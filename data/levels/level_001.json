@@ -1,0 +1,16 @@
+{
+  "id": 1,
+  "name": "Sweet Start",
+  "rows": 8,
+  "cols": 8,
+  "piece_types": 5,
+  "max_moves": 25,
+  "target_score": 1500,
+  "blocked_cells": [],
+  "objectives": [
+    {
+      "type": "score",
+      "target": 1500
+    }
+  ]
+}

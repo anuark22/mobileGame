@@ -1,0 +1,32 @@
+# Godot 4+ specific ignores
+.godot/
+.import/
+
+# Godot-specific files that store local environment paths or credentials
+export_presets.cfg
+*.translation
+
+# Mono / C# (in case added later)
+.mono/
+data_*/
+mono_crash.*.json
+
+# Build outputs
+builds/
+build/
+android/build/
+*.apk
+*.aab
+*.exe
+*.pck
+*.ipa
+*.xcarchive
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.swp
+.vscode/
+.idea/
