@@ -16,6 +16,7 @@ const AdminConsoleScript = preload("res://scripts/ui/admin_console.gd")
 const ShopModalScript = preload("res://scripts/ui/shop_modal.gd")
 const TutorialOverlayScript = preload("res://scripts/ui/tutorial_overlay.gd")
 
+@onready var root_margin: MarginContainer = $MarginContainer
 @onready var top_bar: PanelContainer = $MarginContainer/VBoxContainer/TopBarCenter/TopBar
 @onready var map_thumb_btn: Button = $MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/MapThumbButton
 @onready var map_thumb_tex: TextureRect = $MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/MapThumbButton/ThumbMargin/ThumbTex
@@ -294,6 +295,11 @@ func get_safe_board_margins() -> Dictionary:
 
 func _apply_responsive_layout() -> void:
 	var vp: Vector2 = get_viewport().get_visible_rect().size
+	if OS.has_feature("mobile") and root_margin != null:
+		var scr: Vector2i = DisplayServer.screen_get_size()
+		var safe: Rect2i = DisplayServer.get_display_safe_area()
+		var top_inset: float = clampf(float(safe.position.y) * (vp.y / maxf(float(scr.y), 1.0)), 0.0, 140.0)
+		root_margin.add_theme_constant_override("margin_top", int(maxf(62.0, top_inset + 46.0)))
 	var m: Dictionary = ResponsiveLayout.compute(vp)
 	var bar_w: float = float(m["hud_bar_width"])
 	if top_bar != null:

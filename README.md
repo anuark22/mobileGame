@@ -10,7 +10,7 @@
 [![GDScript](https://img.shields.io/badge/GDScript-Static%20Typed-355570?style=for-the-badge&logo=godotengine&logoColor=white)](https://docs.godotengine.org/)
 [![Renderer](https://img.shields.io/badge/Renderer-3D%20Mobile%20(Vulkan%20%2F%20Metal)-E34F26?style=for-the-badge)](https://docs.godotengine.org/)
 [![Content](https://img.shields.io/badge/Worlds-3%20Themes%20%7C%2030%20Levels-FF6B8B?style=for-the-badge)](#worlds-themes--progression)
-[![Tests](https://img.shields.io/badge/Tests-20%20Automated%20(Headless%20%2B%20Vulkan)-2EA44F?style=for-the-badge)](#2-automated-tests-headless--vulkan-mobile)
+[![Tests](https://img.shields.io/badge/Tests-21%20Automated%20(Headless%20%2B%20Vulkan)-2EA44F?style=for-the-badge)](#2-automated-tests-headless--vulkan-mobile)
 
 </div>
 
@@ -163,7 +163,7 @@ mobileGame/
 │       ├── tutorial_overlay.gd                  # 7-step interactive spotlight + 5x5 live onboarding guide
 │       └── world_map_panel.gd                   # 3-world tabbed selector with thumbnails & reward previews
 └── tests/
-    └── test_board_model.gd                      # 20 automated headless + Vulkan SceneTree unit tests
+    └── test_board_model.gd                      # 21 automated headless + Vulkan SceneTree unit tests
 ```
 
 ---
@@ -202,7 +202,7 @@ $$\text{Score} = \text{round}\Big((\text{cells} \times 30 + \text{shape\_bonus})
 
 ### 2. Automated Tests (Headless & Vulkan Mobile)
 
-Covers all 20 automated unit & smoke tests: match detection (`LINE_3`, `L_OR_T`), rollback swaps, obstacle gravity, deadlock recovery, all 30 rectangular/square levels, destructible blocker mechanics, smart blocker hints, deterministic tutorial 5×5 play, economy/shop math, `AdminConsole`, `ResponsiveLayout`, RGBA HUD PNG loading, bold font glyphs, and calibrated 9-slice margins:
+Covers all 21 automated unit & smoke tests: match detection (`LINE_3`, `L_OR_T`), rollback swaps, obstacle gravity, deadlock recovery, all 30 rectangular/square levels, destructible blocker mechanics, smart blocker hints, deterministic tutorial 5×5 play, economy/shop math, `AdminConsole`, `ResponsiveLayout`, RGBA HUD PNG loading, bold font glyphs, calibrated 9-slice margins, and 64-frame padded `AudioStreamWAV` playback:
 
 ```powershell
 # Headless CI verification

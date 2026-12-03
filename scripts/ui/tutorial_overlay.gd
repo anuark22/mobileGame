@@ -235,7 +235,7 @@ func _build_ui() -> void:
 	btns.add_child(sp)
 
 	_next_btn = Button.new()
-	_next_btn.text = "Siguiente →"
+	_next_btn.text = "Siguiente >"
 	_next_btn.custom_minimum_size = Vector2(270, 62)
 	_next_btn.add_theme_font_size_override("font_size", 23)
 	ThemeStyler.apply_button_theme(_next_btn, Color(0.20, 0.66, 0.44), Color(0.28, 0.78, 0.54), 18, Color(0.98, 0.88, 0.44))
@@ -327,7 +327,7 @@ func _show_step(idx: int) -> void:
 	_hand_icon.visible = false
 	_last_spot_key = ""
 	_next_btn.visible = true
-	_next_btn.text = "Siguiente →"
+	_next_btn.text = "Siguiente >"
 	_skip_btn.visible = idx < STEP_COUNT - 1
 
 	match idx:

@@ -39,6 +39,7 @@ func _run_all_tests() -> void:
 	_test_responsive_layout_multi_resolution()
 	_test_fantasy_hud_assets_and_styleboxes()
 	_test_candy_font_theme_and_frame_clearances()
+	_test_audio_manager_safe_wav_buffers_and_looping()
 
 
 func _assert(condition: bool, name: String, detail: String = "") -> void:
@@ -795,4 +796,41 @@ func _test_candy_font_theme_and_frame_clearances() -> void:
 	_assert(
 		font_ok and glyph_ok and clear_ok,
 		"20. Bold Candy font/theme load cleanly and 9-slice HUD/Modal margins strictly clear 3D borders"
+	)
+
+
+func _test_audio_manager_safe_wav_buffers_and_looping() -> void:
+	var am_script: GDScript = load("res://scripts/autoload/audio_manager.gd") as GDScript
+	if am_script == null:
+		_assert(false, "21. AudioManager script failed to load")
+		return
+
+	var am: Node = am_script.new()
+	var samples := PackedFloat32Array()
+	samples.resize(2048)
+	samples.fill(0.5)
+	var wav: AudioStreamWAV = am.call("_pack_wav", samples, true) as AudioStreamWAV
+	var pack_ok: bool = wav != null \
+		and wav.loop_mode == AudioStreamWAV.LOOP_DISABLED \
+		and wav.loop_end == 0 \
+		and wav.data.size() >= (samples.size() + 64) * 2
+	if pack_ok:
+		for g: int in range(samples.size(), samples.size() + 64):
+			if wav.data.decode_s16(g * 2) != 0:
+				pack_ok = false
+				break
+
+	var bgm_ok: bool = true
+	for w: int in range(3):
+		var bgm: AudioStreamWAV = am.call("_get_or_build_bgm", w) as AudioStreamWAV
+		if bgm == null or bgm.data.size() <= 100000 \
+			or bgm.loop_mode != AudioStreamWAV.LOOP_DISABLED \
+			or bgm.loop_end != 0:
+			bgm_ok = false
+			break
+
+	am.free()
+	_assert(
+		pack_ok and bgm_ok,
+		"21. AudioManager uses LOOP_DISABLED with 64-frame silent guards on all synthesized BGM/WAV clips"
 	)

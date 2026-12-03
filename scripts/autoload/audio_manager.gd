@@ -3,6 +3,7 @@ extends Node
 
 const SAMPLE_RATE: int = 22050
 const SFX_POOL_SIZE: int = 6
+const GUARD_FRAMES: int = 64
 
 var _is_headless: bool = false
 var _sfx_clips: Dictionary = {}
@@ -11,6 +12,7 @@ var _sfx_players: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
 var _music_player: AudioStreamPlayer
 var _current_world_idx: int = -1
+var _music_looping: bool = false
 
 
 func _ready() -> void:
@@ -18,7 +20,6 @@ func _ready() -> void:
 	_build_players()
 	if not _is_headless:
 		_generate_sfx_clips()
-		_generate_bgm_clips()
 
 
 ## Applies Master, Music, and SFX linear volumes (0.0 .. 1.0) and mute flags.
@@ -57,11 +58,17 @@ func play_world_music(world_index: int) -> void:
 	if idx == _current_world_idx and _music_player.playing:
 		return
 	_current_world_idx = idx
-	var stream: AudioStreamWAV = _bgm_clips.get(idx, null) as AudioStreamWAV
+	var stream: AudioStreamWAV = _get_or_build_bgm(idx)
 	if stream == null:
 		return
+	_music_looping = true
 	_music_player.stream = stream
 	_music_player.play()
+
+
+func _on_music_finished() -> void:
+	if _music_looping and not _is_headless and _music_player != null and _music_player.stream != null:
+		_music_player.call_deferred("play")
 
 
 func _set_bus_state(bus_name: String, linear_val: float, muted: bool) -> void:
@@ -90,6 +97,7 @@ func _build_players() -> void:
 	_music_player.name = "MusicPlayer"
 	_music_player.bus = music_bus
 	_music_player.volume_db = -8.0
+	_music_player.finished.connect(_on_music_finished)
 	add_child(_music_player)
 
 
@@ -105,28 +113,38 @@ func _generate_sfx_clips() -> void:
 	_sfx_clips["cloud_poof"] = _synth_sweep(420.0, 740.0, 0.16, 0.24)
 
 
-func _generate_bgm_clips() -> void:
-	# 0: Frutalandia (sunny C-major pentatonic)
-	_bgm_clips[0] = _synth_bgm_loop(
-		[523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
-		 523.25, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25, 587.33],
-		130.81,
-		0.40
-	)
-	# 1: ChocoFizz (warm bouncy D-minor/dorian)
-	_bgm_clips[1] = _synth_bgm_loop(
-		[293.66, 349.23, 440.0, 523.25, 440.0, 392.0, 349.23, 329.63,
-		 293.66, 440.0, 523.25, 587.33, 523.25, 440.0, 392.0, 349.23],
-		146.83,
-		0.38
-	)
-	# 2: Nube Dulce (dreamy F-major lullaby)
-	_bgm_clips[2] = _synth_bgm_loop(
-		[349.23, 440.0, 523.25, 659.25, 587.33, 523.25, 440.0, 392.0,
-		 349.23, 523.25, 659.25, 698.46, 659.25, 523.25, 440.0, 392.0],
-		174.61,
-		0.46
-	)
+func _get_or_build_bgm(world_index: int) -> AudioStreamWAV:
+	var idx: int = clampi(world_index, 0, 2)
+	if _bgm_clips.has(idx):
+		return _bgm_clips[idx] as AudioStreamWAV
+	var stream: AudioStreamWAV
+	match idx:
+		0:
+			# 0: Frutalandia (sunny C-major pentatonic)
+			stream = _synth_bgm_loop(
+				[523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
+				 523.25, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25, 587.33],
+				130.81,
+				0.40
+			)
+		1:
+			# 1: ChocoFizz (warm bouncy D-minor/dorian)
+			stream = _synth_bgm_loop(
+				[293.66, 349.23, 440.0, 523.25, 440.0, 392.0, 349.23, 329.63,
+				 293.66, 440.0, 523.25, 587.33, 523.25, 440.0, 392.0, 349.23],
+				146.83,
+				0.38
+			)
+		_:
+			# 2: Nube Dulce (dreamy F-major lullaby)
+			stream = _synth_bgm_loop(
+				[349.23, 440.0, 523.25, 659.25, 587.33, 523.25, 440.0, 392.0,
+				 349.23, 523.25, 659.25, 698.46, 659.25, 523.25, 440.0, 392.0],
+				174.61,
+				0.46
+			)
+	_bgm_clips[idx] = stream
+	return stream
 
 
 func _synth_sweep(f0: float, f1: float, duration: float, amp: float) -> AudioStreamWAV:
@@ -197,20 +215,31 @@ func _synth_bgm_loop(notes: Array[float], bass_hz: float, step_sec: float) -> Au
 	return _pack_wav(samples, true)
 
 
-func _pack_wav(samples: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
+func _pack_wav(samples: PackedFloat32Array, _loop: bool) -> AudioStreamWAV:
+	var n: int = samples.size()
+	var fade_len: int = mini(64, n / 2)
 	var bytes := PackedByteArray()
-	bytes.resize(samples.size() * 2)
-	for i: int in range(samples.size()):
-		var s16: int = clampi(int(samples[i] * 32767.0), -32768, 32767)
+	bytes.resize((n + GUARD_FRAMES) * 2)
+	for i: int in range(n):
+		var env: float = 1.0
+		if fade_len > 0:
+			if i < fade_len:
+				env = 0.5 - 0.5 * cos(PI * float(i) / float(fade_len))
+			elif i >= n - fade_len:
+				var rem: int = n - 1 - i
+				env = 0.5 - 0.5 * cos(PI * float(rem) / float(fade_len))
+		var s16: int = clampi(int(samples[i] * env * 32767.0), -32768, 32767)
 		bytes.encode_s16(i * 2, s16)
+	# Trailing silent guard frames prevent native resampler out-of-bounds reads on mobile ARM64
+	for g: int in range(n, n + GUARD_FRAMES):
+		bytes.encode_s16(g * 2, 0)
 
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = SAMPLE_RATE
 	wav.stereo = false
 	wav.data = bytes
-	if loop:
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = 0
-		wav.loop_end = samples.size()
+	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	wav.loop_begin = 0
+	wav.loop_end = 0
 	return wav

@@ -52,9 +52,11 @@ func apply_all() -> void:
 	if DisplayServer.get_name() != "headless":
 		if target_fps <= 0:
 			Engine.max_fps = 0
-			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+			if not OS.has_feature("mobile"):
+				DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 		else:
-			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			if not OS.has_feature("mobile"):
+				DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 			Engine.max_fps = target_fps
 	settings_changed.emit()
 
