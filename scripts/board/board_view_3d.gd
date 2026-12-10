@@ -58,6 +58,7 @@ var _is_dragging: bool = false
 var _pending_booster: String = ""
 var _current_level_data: Dictionary = {}
 var _current_world_data: Dictionary = {}
+var _idle_anim_accum: float = 0.0
 
 
 func _ready() -> void:
@@ -91,22 +92,25 @@ func _process(delta: float) -> void:
 				(node as Piece3D).step_idle(delta)
 
 	_living_time += delta
-	for i: int in range(_living_nodes.size()):
-		var ln: Node3D = _living_nodes[i]
-		if ln != null:
-			ln.position.y = _living_base_y[i] + sin(_living_time * 1.45 + float(i) * 0.65) * 0.032
-			ln.rotation_degrees = _living_base_rot[i] + Vector3(0.0, 0.0, sin(_living_time * 1.15 + float(i) * 0.70) * 3.2)
+	_idle_anim_accum += delta
+	if _idle_anim_accum >= 0.032:
+		_idle_anim_accum = 0.0
+		for i: int in range(_living_nodes.size()):
+			var ln: Node3D = _living_nodes[i]
+			if ln != null:
+				ln.position.y = _living_base_y[i] + sin(_living_time * 1.45 + float(i) * 0.65) * 0.032
+				ln.rotation_degrees = _living_base_rot[i] + Vector3(0.0, 0.0, sin(_living_time * 1.15 + float(i) * 0.70) * 3.2)
 
-	# Subtle interactive shimmer / living micro-breath on destructible blocker coatings
-	for r: int in range(_blocker_nodes.size()):
-		var b_row: Array = _blocker_nodes[r] as Array
-		for c: int in range(b_row.size()):
-			var bn: Node3D = b_row[c] as Node3D
-			if bn != null and not bool(bn.get_meta("_tweening", false)):
-				var ph: float = float(r * 7 + c * 3) * 0.65
-				var breath: float = 1.0 + sin(_living_time * 2.1 + ph) * 0.022
-				bn.scale = Vector3.ONE * breath
-				bn.rotation_degrees = Vector3(sin(_living_time * 1.6 + ph) * 1.4, cos(_living_time * 1.4 + ph) * 1.8, 0.0)
+		# Subtle interactive shimmer / living micro-breath on destructible blocker coatings
+		for r: int in range(_blocker_nodes.size()):
+			var b_row: Array = _blocker_nodes[r] as Array
+			for c: int in range(b_row.size()):
+				var bn: Node3D = b_row[c] as Node3D
+				if bn != null and not bool(bn.get_meta("_tweening", false)):
+					var ph: float = float(r * 7 + c * 3) * 0.65
+					var breath: float = 1.0 + sin(_living_time * 2.1 + ph) * 0.022
+					bn.scale = Vector3.ONE * breath
+					bn.rotation_degrees = Vector3(sin(_living_time * 1.6 + ph) * 1.4, cos(_living_time * 1.4 + ph) * 1.8, 0.0)
 
 	# Adaptive smart hint when player stalls on hard/tricky boards
 	if state == State.IDLE and not GameState.is_game_over and not hints_paused and not tutorial_mode:
@@ -197,6 +201,7 @@ func load_tutorial_stage(stage_idx: int) -> void:
 	_build_board_tiles({})
 	_spawn_all_pieces()
 	_spawn_all_blockers()
+	_prewarm_vfx_materials(5)
 	_selected_cell = Vector2i(-1, -1)
 	_is_dragging = false
 	state = State.IDLE
@@ -285,12 +290,29 @@ func load_level_data(level_data: Dictionary, world_data: Dictionary) -> bool:
 	_build_board_tiles(world_data.get("board", {}) as Dictionary)
 	_spawn_all_pieces()
 	_spawn_all_blockers()
+	_prewarm_vfx_materials(p_types)
 	_selected_cell = Vector2i(-1, -1)
 	_is_dragging = false
 	state = State.IDLE
 	board_geometry_changed.emit()
 	call_deferred("_check_special_discoveries")
 	return true
+
+
+func _prewarm_vfx_materials(p_types: int) -> void:
+	if _mesh_factory == null:
+		return
+	for pt: int in range(clampi(p_types, 4, 6)):
+		_mesh_factory.get_candy_shatter_pack(current_theme_id, pt)
+		var col: Color = _mesh_factory.get_candy_palette_color(current_theme_id, pt)
+		_mesh_factory.get_blast_vfx_pack(col, "cryst_" + col.to_html(false))
+	_mesh_factory.get_blast_vfx_pack(Color(0.88, 0.97, 1.0), "zap_ice")
+	var rainbow: Array[Color] = [
+		Color(1.0, 0.28, 0.46), Color(0.28, 0.88, 1.0), Color(0.44, 0.96, 0.54),
+		Color(0.76, 0.40, 1.0), Color(1.0, 0.62, 0.22), Color(1.0, 0.88, 0.34),
+	]
+	for i: int in range(rainbow.size()):
+		_mesh_factory.get_blast_vfx_pack(rainbow[i], "mandala_%d" % i)
 
 
 ## Backward-compatible loader from a standalone JSON level path.
@@ -1307,7 +1329,8 @@ func _spawn_candy_shatter_fx(cell: Vector2i, piece_type: int, special_type: int,
 	if blast_origin.x >= 0 and cell != blast_origin:
 		push_dir = Vector2(float(cell.x - blast_origin.x), float(blast_origin.y - cell.y)).normalized() * 0.55
 
-	var shard_count: int = 9 if special_type > 0 else 7
+	var is_mob: bool = OS.has_feature("mobile")
+	var shard_count: int = (6 if special_type > 0 else 4) if is_mob else (9 if special_type > 0 else 7)
 	for i: int in range(shard_count):
 		var is_spark: bool = (i >= shard_count - 2)
 		var shard := MeshInstance3D.new()
@@ -1412,8 +1435,9 @@ func _spawn_laser_beam(origin: Vector2i, horizontal: bool, col: Color, thickness
 	gtw.tween_property(glint, "scale", Vector3(0.005, span, 0.005), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	gtw.finished.connect(glint.queue_free)
 
-	# Staggered chain of 10 iridescent crystal prisms along the sweep axis (multi-tone crystalline wave)
-	var prism_cnt: int = 10 if spawn_helix else 6
+	var is_mob_l: bool = OS.has_feature("mobile")
+	# Staggered chain of iridescent crystal prisms along the sweep axis (multi-tone crystalline wave)
+	var prism_cnt: int = (6 if is_mob_l else 10) if spawn_helix else (4 if is_mob_l else 6)
 	for p_idx: int in range(prism_cnt):
 		var pk: Dictionary = packs[p_idx % packs.size()]
 		var frac_p: float = (float(p_idx) + 0.5) / float(prism_cnt) - 0.5
@@ -1454,8 +1478,8 @@ func _spawn_laser_beam(origin: Vector2i, horizontal: bool, col: Color, thickness
 		otw.tween_property(orb, "scale", Vector3.ZERO, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		otw.finished.connect(orb.queue_free)
 
-	# Dense multi-colored crystalline particle wake (28 sparkling crystals, stars & diamond glints)
-	var particle_cnt: int = 28 if spawn_helix else 14
+	# Dense multi-colored crystalline particle wake (sparkling crystals, stars & diamond glints)
+	var particle_cnt: int = (16 if is_mob_l else 28) if spawn_helix else (9 if is_mob_l else 14)
 	for h: int in range(particle_cnt):
 		var pk: Dictionary = packs[h % packs.size()]
 		var frac: float = (float(h) + 0.5) / float(particle_cnt) - 0.5

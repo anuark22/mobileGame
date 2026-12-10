@@ -19,12 +19,12 @@ static func compute(vp_size: Vector2, dock_count: int = 5) -> Dictionary:
 	var dock_max_inner: float = hud_bar_width - 108.0 - dock_gap - arrow_reserve
 	var dock_btn_w: float = clampf(dock_max_inner / float(visible_slots), 68.0, 188.0)
 	var dock_btn_h: float = clampf(dock_btn_w * 1.32, 168.0, 224.0)
-	var dock_icon_sz: float = clampf(dock_btn_w * 0.56, 60.0, 96.0)
+	var dock_icon_sz: float = clampf(dock_btn_w * 0.70, 74.0, 124.0)
 
 	var modal_w: float = clampf(w - 130.0, 560.0, 950.0)
 	var modal_max_h: float = clampf(h - 70.0, 540.0, 1780.0)
 	var map_cols: int = 3 if w >= 1320.0 else 2
-	var tutorial_card_w: float = clampf(w - 84.0, 560.0, 980.0)
+	var tutorial_card_w: float = clampf(w * 0.96, 560.0, 1040.0)
 
 	return {
 		"width": w,

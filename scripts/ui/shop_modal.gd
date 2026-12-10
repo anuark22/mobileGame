@@ -140,7 +140,7 @@ func _build_ui() -> void:
 
 	var coin_tex := TextureRect.new()
 	coin_tex.texture = load("res://assets/ui/icon_coin.svg") as Texture2D
-	coin_tex.custom_minimum_size = Vector2(36, 36)
+	coin_tex.custom_minimum_size = Vector2(46, 46)
 	coin_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	coin_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	cp_hbox.add_child(coin_tex)
@@ -215,7 +215,7 @@ func _build_ui() -> void:
 
 		var icon := TextureRect.new()
 		icon.texture = load(str(item["icon"])) as Texture2D
-		icon.custom_minimum_size = Vector2(72, 72)
+		icon.custom_minimum_size = Vector2(102, 102)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		rh.add_child(icon)

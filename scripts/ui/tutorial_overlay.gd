@@ -153,7 +153,7 @@ func _build_ui() -> void:
 	_card_panel.add_child(cm)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 16)
+	vbox.add_theme_constant_override("separation", 20)
 	cm.add_child(vbox)
 
 	# Mascot + Title Row
@@ -162,13 +162,13 @@ func _build_ui() -> void:
 	vbox.add_child(head)
 
 	var mascot_holder := Control.new()
-	mascot_holder.custom_minimum_size = Vector2(92, 92)
+	mascot_holder.custom_minimum_size = Vector2(126, 126)
 	head.add_child(mascot_holder)
 
 	_mascot_tex = TextureRect.new()
 	_mascot_tex.texture = ResourceLoader.load("res://assets/ui/mascot_candy.svg") as Texture2D
-	_mascot_tex.custom_minimum_size = Vector2(92, 92)
-	_mascot_tex.size = Vector2(92, 92)
+	_mascot_tex.custom_minimum_size = Vector2(126, 126)
+	_mascot_tex.size = Vector2(126, 126)
 	_mascot_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_mascot_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	mascot_holder.add_child(_mascot_tex)
@@ -182,23 +182,25 @@ func _build_ui() -> void:
 	_step_pill = Label.new()
 	_step_pill.add_theme_color_override("font_color", Color(1.0, 0.88, 0.44))
 	_step_pill.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.06, 0.95))
-	_step_pill.add_theme_constant_override("outline_size", 4)
-	_step_pill.add_theme_font_size_override("font_size", 24)
+	_step_pill.add_theme_constant_override("outline_size", 6)
+	_step_pill.add_theme_font_size_override("font_size", 35)
 	head_txt.add_child(_step_pill)
 
 	_title_label = Label.new()
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_label.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.06, 0.95))
-	_title_label.add_theme_constant_override("outline_size", 5)
-	_title_label.add_theme_font_size_override("font_size", 36)
+	_title_label.add_theme_constant_override("outline_size", 7)
+	_title_label.add_theme_font_size_override("font_size", 50)
 	head_txt.add_child(_title_label)
 
 	_body_label = Label.new()
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body_label.add_theme_color_override("font_color", Color(0.97, 0.94, 0.99))
 	_body_label.add_theme_color_override("font_outline_color", Color(0.06, 0.02, 0.05, 0.92))
-	_body_label.add_theme_constant_override("outline_size", 4)
-	_body_label.add_theme_font_size_override("font_size", 28)
+	_body_label.add_theme_constant_override("outline_size", 6)
+	_body_label.add_theme_font_size_override("font_size", 42)
 	vbox.add_child(_body_label)
 
 	_showcase_scroll = ScrollContainer.new()
@@ -209,7 +211,9 @@ func _build_ui() -> void:
 
 	_booster_showcase = VBoxContainer.new()
 	_booster_showcase.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_booster_showcase.add_theme_constant_override("separation", 12)
+	_booster_showcase.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_booster_showcase.alignment = BoxContainer.ALIGNMENT_CENTER
+	_booster_showcase.add_theme_constant_override("separation", 16)
 	_populate_booster_showcase()
 	_showcase_scroll.add_child(_booster_showcase)
 
@@ -220,8 +224,8 @@ func _build_ui() -> void:
 
 	_skip_btn = Button.new()
 	_skip_btn.text = "Saltar guía"
-	_skip_btn.custom_minimum_size = Vector2(230, 74)
-	_skip_btn.add_theme_font_size_override("font_size", 25)
+	_skip_btn.custom_minimum_size = Vector2(280, 96)
+	_skip_btn.add_theme_font_size_override("font_size", 35)
 	ThemeStyler.apply_button_theme(_skip_btn, Color(0.32, 0.24, 0.36), Color(0.42, 0.32, 0.48), 18)
 	_skip_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
@@ -236,8 +240,8 @@ func _build_ui() -> void:
 
 	_next_btn = Button.new()
 	_next_btn.text = "Siguiente >"
-	_next_btn.custom_minimum_size = Vector2(310, 78)
-	_next_btn.add_theme_font_size_override("font_size", 28)
+	_next_btn.custom_minimum_size = Vector2(380, 100)
+	_next_btn.add_theme_font_size_override("font_size", 37)
 	ThemeStyler.apply_button_theme(_next_btn, Color(0.20, 0.66, 0.44), Color(0.28, 0.78, 0.54), 18, Color(0.98, 0.88, 0.44))
 	_next_btn.pressed.connect(_on_next_pressed)
 	btns.add_child(_next_btn)
@@ -273,26 +277,27 @@ func _populate_booster_showcase() -> void:
 				tip = "Elimina todos los caramelos de un mismo color."
 
 		var row_p := PanelContainer.new()
+		row_p.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		row_p.add_theme_stylebox_override(
 			"panel",
-			ThemeStyler.make_candy_panel_box(Color(0.16, 0.10, 0.19, 0.94), Color(0.84, 0.64, 0.38), 18, 3)
+			ThemeStyler.make_candy_panel_box(Color(0.16, 0.10, 0.19, 0.94), Color(0.84, 0.64, 0.38), 20, 3)
 		)
 		_booster_showcase.add_child(row_p)
 
 		var rm := MarginContainer.new()
-		rm.add_theme_constant_override("margin_left", 16)
-		rm.add_theme_constant_override("margin_right", 16)
-		rm.add_theme_constant_override("margin_top", 12)
-		rm.add_theme_constant_override("margin_bottom", 12)
+		rm.add_theme_constant_override("margin_left", 22)
+		rm.add_theme_constant_override("margin_right", 22)
+		rm.add_theme_constant_override("margin_top", 18)
+		rm.add_theme_constant_override("margin_bottom", 18)
 		row_p.add_child(rm)
 
 		var rh := HBoxContainer.new()
-		rh.add_theme_constant_override("separation", 18)
+		rh.add_theme_constant_override("separation", 22)
 		rm.add_child(rh)
 
 		var ic := TextureRect.new()
 		ic.texture = ResourceLoader.load(str(item["icon"])) as Texture2D
-		ic.custom_minimum_size = Vector2(62, 62)
+		ic.custom_minimum_size = Vector2(120, 120)
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -308,15 +313,15 @@ func _populate_booster_showcase() -> void:
 		n_lbl.text = "%s · %d Monedas" % [str(item["name"]), int(item["cost"])]
 		n_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.44))
 		n_lbl.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.05, 0.94))
-		n_lbl.add_theme_constant_override("outline_size", 3)
-		n_lbl.add_theme_font_size_override("font_size", 22)
+		n_lbl.add_theme_constant_override("outline_size", 5)
+		n_lbl.add_theme_font_size_override("font_size", 40)
 		txt_v.add_child(n_lbl)
 
 		var t_lbl := Label.new()
 		t_lbl.text = tip
 		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t_lbl.add_theme_color_override("font_color", Color(0.95, 0.93, 0.98))
-		t_lbl.add_theme_font_size_override("font_size", 19)
+		t_lbl.add_theme_font_size_override("font_size", 32)
 		txt_v.add_child(t_lbl)
 
 
@@ -351,7 +356,7 @@ func _show_step(idx: int) -> void:
 			_dim_bg.visible = true
 			_dim_bg.mouse_filter = Control.MOUSE_FILTER_STOP
 			_title_label.text = "3 Mundos y Ajustes"
-			_body_label.text = "Toca MAPA para elegir entre 30 niveles\ny el engranaje para audio, FPS y tutorial."
+			_body_label.text = "Toca MAPA para elegir entre 30 niveles\ny el engranaje para audio y tutorial."
 			_place_card_mode("mid_low")
 			_highlight_spot("map_settings")
 		3:
@@ -414,21 +419,30 @@ func _place_card_mode(mode: String) -> void:
 		var vp: Vector2 = get_viewport_rect().size
 		var m: Dictionary = ResponsiveLayout.compute(vp)
 		var card_w: float = float(m["tutorial_card_w"])
-		if _showcase_scroll != null and _showcase_scroll.visible:
-			var natural_h: float = _booster_showcase.get_combined_minimum_size().y + 12.0
-			_showcase_scroll.custom_minimum_size = Vector2(0.0, minf(natural_h, clampf(vp.y - 520.0, 220.0, 560.0)))
-		_card_panel.custom_minimum_size = Vector2(card_w, 0.0)
-		_card_panel.size = Vector2(card_w, 0.0)
+		var target_h: float = 0.0
+		if _body_label != null:
+			_body_label.size_flags_vertical = 0 if mode == "center" else Control.SIZE_EXPAND_FILL
+		if mode == "center":
+			target_h = clampf(vp.y * 0.65, 540.0, vp.y - 120.0)
+			if _showcase_scroll != null and _showcase_scroll.visible:
+				_showcase_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+				_showcase_scroll.custom_minimum_size = Vector2(0.0, maxf(target_h - 330.0, 320.0))
+				if _booster_showcase != null:
+					_booster_showcase.custom_minimum_size.y = _showcase_scroll.custom_minimum_size.y
+		elif mode == "mid_low":
+			target_h = clampf(vp.y * 0.46, 420.0, vp.y - 380.0)
+		_card_panel.custom_minimum_size = Vector2(card_w, target_h)
+		_card_panel.size = Vector2(card_w, target_h)
 		_card_panel.reset_size()
 		var card_h: float = _card_panel.size.y
 		var cx: float = (vp.x - card_w) * 0.5
 		var py: float = 340.0
 		if mode == "top_clear":
-			py = clampf(vp.y * 0.155, 250.0, 305.0)
+			py = clampf(vp.y * 0.14, 220.0, 290.0)
 		elif mode == "mid_low":
-			py = clampf(vp.y * 0.28, 300.0, maxf(300.0, vp.y - card_h - 60.0))
+			py = clampf(vp.y * 0.27, 300.0, maxf(300.0, vp.y - card_h - 48.0))
 		else:
-			py = clampf((vp.y - card_h) * 0.5, 64.0, maxf(64.0, vp.y - card_h - 36.0))
+			py = clampf((vp.y - card_h) * 0.5, 48.0, maxf(48.0, vp.y - card_h - 48.0))
 		_card_panel.position = Vector2(cx, py)
 
 	position_card.call()

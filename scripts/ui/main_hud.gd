@@ -77,6 +77,8 @@ var _dock_right_btn: Button
 var _dock_drag_active: bool = false
 var _dock_drag_start_x: float = 0.0
 var _dock_drag_start_scroll: int = 0
+var _dock_drag_moved: float = 0.0
+var _dock_suppress_click: bool = false
 var _dock_only_when_owned: Dictionary = {}
 var _special_tip_overlay: ColorRect
 var _special_tip_ring: Panel
@@ -464,7 +466,7 @@ func _build_bottom_dock() -> void:
 		ThemeStyler.make_full_rect(v)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.add_theme_constant_override("separation", 5)
+		v.add_theme_constant_override("separation", 2)
 		btn.add_child(v)
 
 		var icon := TextureRect.new()
@@ -499,7 +501,12 @@ func _build_bottom_dock() -> void:
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bm.add_child(badge)
 
+		btn.mouse_filter = Control.MOUSE_FILTER_PASS
+		btn.gui_input.connect(_on_dock_item_gui_input.bind(btn))
 		btn.pressed.connect(func() -> void:
+			if _dock_suppress_click:
+				_dock_suppress_click = false
+				return
 			AudioManager.play_sfx("click")
 			if _tutorial_active or EconomyManager.get_booster_count(bid) > 0:
 				booster_requested.emit(bid)
@@ -521,7 +528,7 @@ func _build_bottom_dock() -> void:
 	ThemeStyler.make_full_rect(sv)
 	sv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sv.alignment = BoxContainer.ALIGNMENT_CENTER
-	sv.add_theme_constant_override("separation", 5)
+	sv.add_theme_constant_override("separation", 2)
 	_shop_dock_btn.add_child(sv)
 
 	_shop_dock_icon = TextureRect.new()
@@ -542,7 +549,14 @@ func _build_bottom_dock() -> void:
 	sv.add_child(s_lbl)
 	_shop_dock_lbl = s_lbl
 
-	_shop_dock_btn.pressed.connect(_on_shop_pressed)
+	_shop_dock_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_shop_dock_btn.gui_input.connect(_on_dock_item_gui_input.bind(_shop_dock_btn))
+	_shop_dock_btn.pressed.connect(func() -> void:
+		if _dock_suppress_click:
+			_dock_suppress_click = false
+			return
+		_on_shop_pressed()
+	)
 	dock_hbox.add_child(_shop_dock_btn)
 
 
@@ -554,6 +568,46 @@ func _scroll_dock_by(delta_px: int) -> void:
 	var target: int = clampi(_dock_scroll.scroll_horizontal + delta_px, 0, max_val)
 	var tw: Tween = _dock_scroll.create_tween()
 	tw.tween_property(_dock_scroll, "scroll_horizontal", target, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _on_dock_item_gui_input(event: InputEvent, item_btn: Control) -> void:
+	if _dock_scroll == null:
+		return
+	var hbar: HScrollBar = _dock_scroll.get_h_scroll_bar()
+	var max_val: int = int(maxf(0.0, hbar.max_value - hbar.page)) if hbar != null else 600
+	if event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		if st.pressed:
+			_dock_drag_active = true
+			_dock_drag_moved = 0.0
+			_dock_suppress_click = false
+		else:
+			_dock_drag_active = false
+	elif event is InputEventScreenDrag and _dock_drag_active:
+		var sd: InputEventScreenDrag = event as InputEventScreenDrag
+		_dock_drag_moved += absf(sd.relative.x)
+		_dock_scroll.scroll_horizontal = clampi(_dock_scroll.scroll_horizontal - int(roundf(sd.relative.x)), 0, max_val)
+		if _dock_drag_moved > 12.0:
+			_dock_suppress_click = true
+			if item_btn != null:
+				item_btn.accept_event()
+	elif event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_dock_drag_active = true
+				_dock_drag_moved = 0.0
+				_dock_suppress_click = false
+			else:
+				_dock_drag_active = false
+	elif event is InputEventMouseMotion and _dock_drag_active:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		_dock_drag_moved += absf(mm.relative.x)
+		_dock_scroll.scroll_horizontal = clampi(_dock_scroll.scroll_horizontal - int(roundf(mm.relative.x)), 0, max_val)
+		if _dock_drag_moved > 12.0:
+			_dock_suppress_click = true
+			if item_btn != null:
+				item_btn.accept_event()
 
 
 func _on_dock_scroll_gui_input(event: InputEvent) -> void:

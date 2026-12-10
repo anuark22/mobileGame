@@ -17,6 +17,7 @@ var _bg_quad: MeshInstance3D
 var _bg_mat: StandardMaterial3D
 var _bg_textures: Dictionary = {}
 var _elapsed: float = 0.0
+var _decor_accum: float = 0.0
 var _active_world_index: int = -1
 var _active_bg_path: String = ""
 var _camera_base_pos: Vector3 = Vector3(0.0, 0.2, 13.3)
@@ -26,6 +27,13 @@ var _shake_intensity: float = 0.0
 
 
 func _ready() -> void:
+	Engine.physics_ticks_per_second = 60
+	Engine.max_physics_steps_per_frame = 2
+	if DisplayServer.get_name() != "headless":
+		var vp: Viewport = get_viewport()
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = 0.72 if OS.has_feature("mobile") else 0.85
+
 	_decor_root = Node3D.new()
 	_decor_root.name = "ThemeDecorRoot"
 	add_child(_decor_root)
@@ -86,11 +94,16 @@ func _process(delta: float) -> void:
 
 	if _decor_props.is_empty():
 		return
+	_decor_accum += delta
+	if _decor_accum < 0.032:
+		return
+	var step_dt: float = _decor_accum
+	_decor_accum = 0.0
 	for i: int in range(_decor_props.size()):
 		var prop: Node3D = _decor_props[i]
 		if prop != null:
 			prop.position.y = _decor_base_y[i] + sin(_elapsed * 1.15 + float(i) * 0.9) * 0.22
-			prop.rotate_y(0.45 * delta)
+			prop.rotate_y(0.45 * step_dt)
 
 
 func _unhandled_input(event: InputEvent) -> void:

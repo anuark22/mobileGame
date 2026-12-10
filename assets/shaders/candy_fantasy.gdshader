@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_lambert, specular_schlick_ggx;
 
 uniform vec4 color_top : source_color = vec4(1.0, 0.30, 0.42, 1.0);
 uniform vec4 color_bottom : source_color = vec4(0.74, 0.12, 0.24, 1.0);
@@ -36,7 +36,8 @@ void fragment() {
 	}
 
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fresnel = pow(1.0 - ndotv, 2.35);
+	float inv_ndotv = 1.0 - ndotv;
+	float fresnel = inv_ndotv * inv_ndotv;
 
 	float sparkle = 0.0;
 	if (sparkle_strength > 0.01) {

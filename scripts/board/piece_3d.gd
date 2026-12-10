@@ -52,10 +52,9 @@ func step_idle(delta: float) -> void:
 			_visual_root.rotation_degrees.y = sin(t * 3.2) * 14.0
 			_visual_root.rotation_degrees.z = sin(t * 24.0) * 2.8
 			_visual_root.position.y = sin(t * 3.0) * 0.025
-		else:
-			var sway_speed: float = 2.1 if not is_selected else 3.8
-			_visual_root.rotation_degrees.y = sin(t * sway_speed) * 14.0
-			_visual_root.rotation_degrees.z = cos(t * sway_speed * 0.85) * 4.5
+		elif is_selected:
+			_visual_root.rotation_degrees.y = sin(t * 3.8) * 14.0
+			_visual_root.rotation_degrees.z = cos(t * 3.2) * 4.5
 			_visual_root.position.y = sin(t * 2.4) * 0.022
 
 	if is_hinted:

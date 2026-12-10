@@ -10,7 +10,7 @@ var music_volume: float = 0.55
 var sfx_volume: float = 0.85
 var music_muted: bool = false
 var sfx_muted: bool = false
-var target_fps: int = 0 # 0 = Auto (VSync), 60 = 60 FPS, 120 = 120 FPS
+var target_fps: int = 60 # Locked at 60 FPS for consistent mobile performance
 var show_fps: bool = true
 var unlock_all_levels: bool = false
 
@@ -29,7 +29,7 @@ func load_settings() -> void:
 	sfx_volume = float(cfg.get_value("audio", "sfx_volume", 0.85))
 	music_muted = bool(cfg.get_value("audio", "music_muted", false))
 	sfx_muted = bool(cfg.get_value("audio", "sfx_muted", false))
-	target_fps = int(cfg.get_value("performance", "target_fps", 0))
+	target_fps = 60
 	show_fps = bool(cfg.get_value("performance", "show_fps", true))
 	unlock_all_levels = bool(cfg.get_value("gameplay", "unlock_all_levels", false))
 
@@ -50,14 +50,9 @@ func save_settings() -> void:
 func apply_all() -> void:
 	AudioManager.apply_volumes(master_volume, music_volume, sfx_volume, music_muted, sfx_muted)
 	if DisplayServer.get_name() != "headless":
-		if target_fps <= 0:
-			Engine.max_fps = 0
-			if not OS.has_feature("mobile"):
-				DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
-		else:
-			if not OS.has_feature("mobile"):
-				DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-			Engine.max_fps = target_fps
+		Engine.max_fps = 60
+		if not OS.has_feature("mobile"):
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	settings_changed.emit()
 
 
@@ -91,8 +86,8 @@ func set_sfx_muted(muted: bool) -> void:
 	save_settings()
 
 
-func set_target_fps(fps_mode: int) -> void:
-	target_fps = fps_mode
+func set_target_fps(_fps_mode: int) -> void:
+	target_fps = 60
 	apply_all()
 	save_settings()
 
