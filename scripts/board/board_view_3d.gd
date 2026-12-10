@@ -51,6 +51,11 @@ var _tiles_root: Node3D
 var _pieces_root: Node3D
 var _blockers_root: Node3D
 var _vfx_root: Node3D
+var _vfx_pool_root: Node3D
+var _particle_pool: Array[MeshInstance3D] = []
+var _active_particles: Array[Dictionary] = []
+var _rain_pool: Dictionary = {}
+var _active_rain: Array[Dictionary] = []
 var _selected_cell: Vector2i = Vector2i(-1, -1)
 var _drag_start_cell: Vector2i = Vector2i(-1, -1)
 var _drag_start_screen: Vector2 = Vector2.ZERO
@@ -80,6 +85,16 @@ func _ready() -> void:
 	_vfx_root.name = "VfxRoot"
 	add_child(_vfx_root)
 
+	_vfx_pool_root = Node3D.new()
+	_vfx_pool_root.name = "VfxPoolRoot"
+	add_child(_vfx_pool_root)
+	for _pi: int in range(64):
+		var pm := MeshInstance3D.new()
+		pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pm.visible = false
+		_vfx_pool_root.add_child(pm)
+		_particle_pool.append(pm)
+
 
 func _exit_tree() -> void:
 	_mesh_factory.clear_cache()
@@ -92,6 +107,7 @@ func _process(delta: float) -> void:
 				(node as Piece3D).step_idle(delta)
 
 	_living_time += delta
+	_step_pooled_vfx(delta)
 	_idle_anim_accum += delta
 	if _idle_anim_accum >= 0.032:
 		_idle_anim_accum = 0.0
@@ -302,10 +318,21 @@ func load_level_data(level_data: Dictionary, world_data: Dictionary) -> bool:
 func _prewarm_vfx_materials(p_types: int) -> void:
 	if _mesh_factory == null:
 		return
-	for pt: int in range(clampi(p_types, 4, 6)):
+	var tn: int = clampi(p_types, 4, 6)
+	for pt: int in range(tn):
 		_mesh_factory.get_candy_shatter_pack(current_theme_id, pt)
 		var col: Color = _mesh_factory.get_candy_palette_color(current_theme_id, pt)
 		_mesh_factory.get_blast_vfx_pack(col, "cryst_" + col.to_html(false))
+		if _vfx_pool_root != null:
+			var rkey: String = "%s_%d" % [current_theme_id, pt]
+			if not _rain_pool.has(rkey):
+				var arr: Array[Node3D] = []
+				for _ri: int in range(2):
+					var c: Node3D = _mesh_factory.build_candy_visual(current_theme_id, pt)
+					c.visible = false
+					_vfx_pool_root.add_child(c)
+					arr.append(c)
+				_rain_pool[rkey] = arr
 	_mesh_factory.get_blast_vfx_pack(Color(0.88, 0.97, 1.0), "zap_ice")
 	var rainbow: Array[Color] = [
 		Color(1.0, 0.28, 0.46), Color(0.28, 0.88, 1.0), Color(0.44, 0.96, 0.54),
@@ -1030,6 +1057,23 @@ func _clear_visuals() -> void:
 	for child in _vfx_root.get_children():
 		child.queue_free()
 
+	for pd: Dictionary in _active_particles:
+		var pn: MeshInstance3D = pd["node"] as MeshInstance3D
+		if is_instance_valid(pn):
+			pn.visible = false
+			_particle_pool.append(pn)
+	_active_particles.clear()
+
+	for rd: Dictionary in _active_rain:
+		var rn: Node3D = rd["node"] as Node3D
+		var rkey: String = str(rd["key"])
+		if is_instance_valid(rn):
+			rn.visible = false
+			var arr: Array = _rain_pool.get(rkey, []) as Array
+			arr.append(rn)
+			_rain_pool[rkey] = arr
+	_active_rain.clear()
+
 	_living_nodes.clear()
 	_living_base_y.clear()
 	_living_base_rot.clear()
@@ -1318,6 +1362,116 @@ func _spawn_ring_burst(origin: Vector2i, col: Color, max_scale: float) -> void:
 	tw.finished.connect(ring.queue_free)
 
 
+func _spawn_pooled_particle(
+	mesh: Mesh,
+	mat: Material,
+	p0: Vector3,
+	p1: Vector3,
+	p2: Vector3,
+	s0: Vector3,
+	rot0: Vector3,
+	rot_vel: Vector3,
+	t_peak: float,
+	dur: float,
+	pop_in: bool = false
+) -> void:
+	if _vfx_pool_root == null:
+		return
+	var node: MeshInstance3D
+	if _particle_pool.is_empty():
+		node = MeshInstance3D.new()
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_vfx_pool_root.add_child(node)
+	else:
+		node = _particle_pool.pop_back() as MeshInstance3D
+	node.mesh = mesh
+	node.material_override = mat
+	node.position = p0
+	node.rotation_degrees = rot0
+	node.scale = s0 * (0.25 if pop_in else 1.0)
+	node.visible = true
+	_active_particles.append({
+		"node": node,
+		"p0": p0,
+		"p1": p1,
+		"p2": p2,
+		"s0": s0,
+		"rot_vel": rot_vel,
+		"t": 0.0,
+		"t_peak": t_peak,
+		"dur": dur,
+		"pop_in": pop_in,
+	})
+
+
+func _step_pooled_vfx(delta: float) -> void:
+	var pi: int = _active_particles.size() - 1
+	while pi >= 0:
+		var pd: Dictionary = _active_particles[pi]
+		var node: MeshInstance3D = pd["node"] as MeshInstance3D
+		var t: float = float(pd["t"]) + delta
+		var dur: float = float(pd["dur"])
+		if not is_instance_valid(node) or t >= dur:
+			if is_instance_valid(node):
+				node.visible = false
+				_particle_pool.append(node)
+			_active_particles.remove_at(pi)
+			pi -= 1
+			continue
+		pd["t"] = t
+		var t_peak: float = float(pd["t_peak"])
+		var p0: Vector3 = pd["p0"] as Vector3
+		var p1: Vector3 = pd["p1"] as Vector3
+		var p2: Vector3 = pd["p2"] as Vector3
+		var s0: Vector3 = pd["s0"] as Vector3
+		if t_peak > 0.0:
+			if t <= t_peak:
+				var u: float = t / t_peak
+				var e: float = 1.0 - (1.0 - u) * (1.0 - u)
+				node.position = p0.lerp(p1, e)
+				node.scale = s0
+			else:
+				var u2: float = (t - t_peak) / maxf(dur - t_peak, 0.01)
+				var e2: float = u2 * u2
+				node.position = p1.lerp(p2, e2)
+				node.scale = s0 * (1.0 - u2)
+		else:
+			var u: float = t / dur
+			var inv: float = 1.0 - u
+			var e: float = 1.0 - inv * inv * inv
+			node.position = p0.lerp(p2, e)
+			if u > 0.75:
+				node.scale = s0 * ((1.0 - u) / 0.25)
+			elif bool(pd["pop_in"]) and u < 0.18:
+				node.scale = s0 * lerpf(0.25, 1.0, u / 0.18)
+			else:
+				node.scale = s0
+		node.rotation_degrees += (pd["rot_vel"] as Vector3) * delta
+		pi -= 1
+
+	var ri: int = _active_rain.size() - 1
+	while ri >= 0:
+		var rd: Dictionary = _active_rain[ri]
+		var rn: Node3D = rd["node"] as Node3D
+		var rt: float = float(rd["t"]) + delta
+		var rdur: float = float(rd["dur"])
+		if not is_instance_valid(rn) or rt >= rdur:
+			if is_instance_valid(rn):
+				rn.visible = false
+				var rkey: String = str(rd["key"])
+				var arr: Array = _rain_pool.get(rkey, []) as Array
+				arr.append(rn)
+				_rain_pool[rkey] = arr
+			_active_rain.remove_at(ri)
+			ri -= 1
+			continue
+		rd["t"] = rt
+		var u: float = rt / rdur
+		rn.position = (rd["p0"] as Vector3).lerp(rd["p1"] as Vector3, u * u)
+		rn.rotation_degrees += (rd["rot_vel"] as Vector3) * delta
+		ri -= 1
+
+
 func _spawn_candy_shatter_fx(cell: Vector2i, piece_type: int, special_type: int, blast_origin: Vector2i = Vector2i(-1, -1)) -> void:
 	var pack: Dictionary = _mesh_factory.get_candy_shatter_pack(current_theme_id, piece_type)
 	var chunk_mesh: Mesh = pack["chunk"] as Mesh
@@ -1333,36 +1487,26 @@ func _spawn_candy_shatter_fx(cell: Vector2i, piece_type: int, special_type: int,
 	var shard_count: int = (6 if special_type > 0 else 4) if is_mob else (9 if special_type > 0 else 7)
 	for i: int in range(shard_count):
 		var is_spark: bool = (i >= shard_count - 2)
-		var shard := MeshInstance3D.new()
-		shard.mesh = spark_mesh if is_spark else chunk_mesh
-		shard.material_override = spark_mat if is_spark else chunk_mat
-		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		shard.position = center_w + Vector3(randf_range(-0.18, 0.18), randf_range(-0.18, 0.18), randf_range(0.05, 0.28))
-		shard.rotation_degrees = Vector3(randf_range(0.0, 360.0), randf_range(0.0, 360.0), randf_range(0.0, 360.0))
-		shard.scale = Vector3(randf_range(0.85, 1.35), randf_range(0.75, 1.25), randf_range(0.85, 1.30))
-		_vfx_root.add_child(shard)
-
+		var p0: Vector3 = center_w + Vector3(randf_range(-0.18, 0.18), randf_range(-0.18, 0.18), randf_range(0.05, 0.28))
+		var rot0 := Vector3(randf_range(0.0, 360.0), randf_range(0.0, 360.0), randf_range(0.0, 360.0))
+		var s0 := Vector3(randf_range(0.85, 1.35), randf_range(0.75, 1.25), randf_range(0.85, 1.30))
 		var angle: float = (TAU * float(i) / float(shard_count)) + randf_range(-0.32, 0.32)
 		var spd: float = randf_range(0.72, 1.38) * (1.25 if special_type > 0 else 1.0)
 		var vx: float = cos(angle) * spd + push_dir.x * 0.90
 		var vy: float = sin(angle) * spd * 0.85 + 0.55 + push_dir.y * 0.65
 		var vz: float = randf_range(0.45, 1.10)
-		var peak_pos: Vector3 = shard.position + Vector3(vx * 0.55, vy * 0.62, vz * 0.72)
-		var fall_pos: Vector3 = shard.position + Vector3(vx * 1.10, vy * 0.40 - 1.15, vz)
-		var rot_spin := Vector3(randf_range(-340.0, 340.0), randf_range(-340.0, 340.0), randf_range(-380.0, 380.0))
-
-		var tw: Tween = shard.create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(shard, "position", peak_pos, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(shard, "rotation_degrees", shard.rotation_degrees + rot_spin, 0.74)
-		tw.chain().set_parallel(true)
-		tw.tween_property(shard, "position", fall_pos, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(shard, "scale", Vector3.ZERO, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.finished.connect(shard.queue_free)
+		var peak_pos: Vector3 = p0 + Vector3(vx * 0.55, vy * 0.62, vz * 0.72)
+		var fall_pos: Vector3 = p0 + Vector3(vx * 1.10, vy * 0.40 - 1.15, vz)
+		var rot_vel := Vector3(randf_range(-460.0, 460.0), randf_range(-460.0, 460.0), randf_range(-510.0, 510.0))
+		_spawn_pooled_particle(
+			spark_mesh if is_spark else chunk_mesh,
+			spark_mat if is_spark else chunk_mat,
+			p0, peak_pos, fall_pos, s0, rot0, rot_vel, 0.30, 0.74
+		)
 
 
 func _spawn_explosion_sphere(origin: Vector2i, col: Color, max_scale: float) -> void:
-	var pack: Dictionary = _mesh_factory.get_blast_vfx_pack(col, "exp_" + col.to_html(false))
+	var pack: Dictionary = _mesh_factory.get_blast_vfx_pack(col, "cryst_" + col.to_html(false))
 	var sph := MeshInstance3D.new()
 	sph.mesh = pack["sphere"] as Mesh
 	sph.material_override = pack["soft_mat"] as Material
@@ -1376,28 +1520,24 @@ func _spawn_explosion_sphere(origin: Vector2i, col: Color, max_scale: float) -> 
 	tw.tween_property(sph, "scale", Vector3.ZERO, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.finished.connect(sph.queue_free)
 
-	# Rich multi-particle fountain: 3D crystal stars & glowing sugar droplets
+	# Rich multi-particle fountain: 3D crystal stars & glowing sugar droplets (pooled, zero Tweens!)
 	var star_mesh: Mesh = pack["star"] as Mesh
 	var spark_mesh: Mesh = pack["spark"] as Mesh
 	var core_mat: Material = pack["core_mat"] as Material
 	var p_mat: Material = pack["mat"] as Material
-	for k: int in range(16):
-		var sp := MeshInstance3D.new()
-		sp.mesh = star_mesh if (k % 2 == 0) else spark_mesh
-		sp.material_override = core_mat if (k % 3 == 0) else p_mat
-		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		sp.position = base_w + Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0.22)
-		sp.rotation_degrees = Vector3(randf_range(0.0, 180.0), randf_range(0.0, 180.0), randf_range(0.0, 360.0))
-		sp.scale = Vector3.ONE * randf_range(0.95, 1.55)
-		_vfx_root.add_child(sp)
-		var ang: float = TAU * float(k) / 16.0 + randf_range(-0.16, 0.16)
+	var cnt: int = 10 if OS.has_feature("mobile") else 16
+	for k: int in range(cnt):
+		var p0: Vector3 = base_w + Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0.22)
+		var rot0 := Vector3(randf_range(0.0, 180.0), randf_range(0.0, 180.0), randf_range(0.0, 360.0))
+		var s0: Vector3 = Vector3.ONE * randf_range(0.95, 1.55)
+		var ang: float = TAU * float(k) / float(cnt) + randf_range(-0.16, 0.16)
 		var dist: float = max_scale * randf_range(0.45, 1.05)
-		var stw: Tween = sp.create_tween()
-		stw.set_parallel(true)
-		stw.tween_property(sp, "position", base_w + Vector3(cos(ang) * dist, sin(ang) * dist, randf_range(0.35, 0.85)), 0.56).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		stw.tween_property(sp, "rotation_degrees", sp.rotation_degrees + Vector3(220.0, 260.0, 320.0), 0.72)
-		stw.chain().tween_property(sp, "scale", Vector3.ZERO, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		stw.finished.connect(sp.queue_free)
+		var p2: Vector3 = base_w + Vector3(cos(ang) * dist, sin(ang) * dist, randf_range(0.35, 0.85))
+		_spawn_pooled_particle(
+			star_mesh if (k % 2 == 0) else spark_mesh,
+			core_mat if (k % 3 == 0) else p_mat,
+			p0, p0, p2, s0, rot0, Vector3(310.0, 360.0, 440.0), 0.0, 0.72
+		)
 
 
 func _spawn_laser_beam(origin: Vector2i, horizontal: bool, col: Color, thickness: float = 1.0, spawn_helix: bool = true) -> void:
@@ -1419,7 +1559,6 @@ func _spawn_laser_beam(origin: Vector2i, horizontal: bool, col: Color, thickness
 	else:
 		center_w.y = 0.0
 
-	# Ultra-fine crystalline glint thread (no solid opaque beam!) so candies breaking underneath stay 100% crisp
 	var glint := MeshInstance3D.new()
 	glint.mesh = main_pack["beam"] as Mesh
 	glint.material_override = main_pack["soft_mat"] as Material
@@ -1436,71 +1575,41 @@ func _spawn_laser_beam(origin: Vector2i, horizontal: bool, col: Color, thickness
 	gtw.finished.connect(glint.queue_free)
 
 	var is_mob_l: bool = OS.has_feature("mobile")
-	# Staggered chain of iridescent crystal prisms along the sweep axis (multi-tone crystalline wave)
 	var prism_cnt: int = (6 if is_mob_l else 10) if spawn_helix else (4 if is_mob_l else 6)
 	for p_idx: int in range(prism_cnt):
 		var pk: Dictionary = packs[p_idx % packs.size()]
 		var frac_p: float = (float(p_idx) + 0.5) / float(prism_cnt) - 0.5
-		var pr := MeshInstance3D.new()
-		pr.mesh = pk["crystal"] as Mesh
-		pr.material_override = pk["crystal_mat"] as Material
-		pr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var base_p: Vector3 = center_w + (Vector3(frac_p * span * 0.86, randf_range(-0.10, 0.10), 0.06) if horizontal else Vector3(randf_range(-0.10, 0.10), frac_p * span * 0.86, 0.06))
-		pr.position = base_p
-		pr.rotation_degrees = Vector3(randf_range(-25.0, 25.0), randf_range(0.0, 90.0), (90.0 if horizontal else 0.0) + randf_range(-18.0, 18.0))
-		pr.scale = Vector3.ONE * (0.25 * thickness)
-		_vfx_root.add_child(pr)
+		var rot0 := Vector3(randf_range(-25.0, 25.0), randf_range(0.0, 90.0), (90.0 if horizontal else 0.0) + randf_range(-18.0, 18.0))
 		var p_off: float = randf_range(-0.42, 0.42)
 		var p_end: Vector3 = base_p + (Vector3(0.0, p_off, randf_range(0.20, 0.48)) if horizontal else Vector3(p_off, 0.0, randf_range(0.20, 0.48)))
-		var ptw: Tween = pr.create_tween()
-		ptw.set_parallel(true)
-		ptw.tween_property(pr, "scale", Vector3.ONE * (1.25 * thickness), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		ptw.tween_property(pr, "position", p_end, 0.58).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		ptw.tween_property(pr, "rotation_degrees", pr.rotation_degrees + Vector3(160.0, 240.0, 180.0), 0.64)
-		ptw.chain().tween_property(pr, "scale", Vector3.ZERO, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		ptw.finished.connect(pr.queue_free)
+		_spawn_pooled_particle(
+			pk["crystal"] as Mesh, pk["crystal_mat"] as Material,
+			base_p, base_p, p_end, Vector3.ONE * (1.25 * thickness), rot0, Vector3(240.0, 340.0, 260.0), 0.0, 0.68, true
+		)
 
-	# Dual sweeping crystal comet heads
 	var origin_w: Vector3 = grid_to_world(origin) + Vector3(0.0, 0.0, 0.44)
 	for dir_s: float in [-1.0, 1.0]:
-		var orb := MeshInstance3D.new()
-		orb.mesh = main_pack["star"] as Mesh
-		orb.material_override = packs[3]["crystal_mat"] as Material
-		orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		orb.position = origin_w
-		orb.scale = Vector3.ONE * (1.55 * thickness)
-		_vfx_root.add_child(orb)
 		var end_pos: Vector3 = origin_w + (Vector3(dir_s * span * 0.55, 0.0, 0.0) if horizontal else Vector3(0.0, dir_s * span * 0.55, 0.0))
-		var otw: Tween = orb.create_tween()
-		otw.set_parallel(true)
-		otw.tween_property(orb, "position", end_pos, 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		otw.tween_property(orb, "rotation_degrees", Vector3(45.0, 60.0, dir_s * 440.0), 0.60)
-		otw.tween_property(orb, "scale", Vector3.ZERO, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		otw.finished.connect(orb.queue_free)
+		_spawn_pooled_particle(
+			main_pack["star"] as Mesh, packs[3]["crystal_mat"] as Material,
+			origin_w, origin_w, end_pos, Vector3.ONE * (1.55 * thickness), Vector3.ZERO, Vector3(75.0, 100.0, dir_s * 720.0), 0.0, 0.60
+		)
 
-	# Dense multi-colored crystalline particle wake (sparkling crystals, stars & diamond glints)
-	var particle_cnt: int = (16 if is_mob_l else 28) if spawn_helix else (9 if is_mob_l else 14)
+	var particle_cnt: int = (14 if is_mob_l else 28) if spawn_helix else (8 if is_mob_l else 14)
 	for h: int in range(particle_cnt):
 		var pk: Dictionary = packs[h % packs.size()]
 		var frac: float = (float(h) + 0.5) / float(particle_cnt) - 0.5
 		var off_perp: float = randf_range(-0.78, 0.78)
-		var hsp := MeshInstance3D.new()
 		var mod3: int = h % 3
-		hsp.mesh = (pk["crystal"] if mod3 == 0 else (pk["star"] if mod3 == 1 else pk["spark"])) as Mesh
-		hsp.material_override = (pk["crystal_mat"] if mod3 != 2 else pk["core_mat"]) as Material
-		hsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var start_p: Vector3 = center_w + (Vector3(frac * span * 0.90, randf_range(-0.22, 0.22), 0.30) if horizontal else Vector3(randf_range(-0.22, 0.22), frac * span * 0.90, 0.30))
 		var end_p: Vector3 = start_p + (Vector3(randf_range(-0.28, 0.28), off_perp, randf_range(0.28, 0.75)) if horizontal else Vector3(off_perp, randf_range(-0.28, 0.28), randf_range(0.28, 0.75)))
-		hsp.position = start_p
-		hsp.rotation_degrees = Vector3(randf_range(0.0, 180.0), randf_range(0.0, 180.0), randf_range(0.0, 360.0))
-		hsp.scale = Vector3.ONE * randf_range(0.82, 1.38)
-		_vfx_root.add_child(hsp)
-		var htw: Tween = hsp.create_tween()
-		htw.set_parallel(true)
-		htw.tween_property(hsp, "position", end_p, 0.56).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		htw.tween_property(hsp, "rotation_degrees", hsp.rotation_degrees + Vector3(240.0, 290.0, 340.0), 0.72)
-		htw.chain().tween_property(hsp, "scale", Vector3.ZERO, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		htw.finished.connect(hsp.queue_free)
+		var rot0 := Vector3(randf_range(0.0, 180.0), randf_range(0.0, 180.0), randf_range(0.0, 360.0))
+		_spawn_pooled_particle(
+			(pk["crystal"] if mod3 == 0 else (pk["star"] if mod3 == 1 else pk["spark"])) as Mesh,
+			(pk["crystal_mat"] if mod3 != 2 else pk["core_mat"]) as Material,
+			start_p, start_p, end_p, Vector3.ONE * randf_range(0.82, 1.38), rot0, Vector3(330.0, 400.0, 470.0), 0.0, 0.70
+		)
 
 
 func _spawn_prismatic_mandala(origin: Vector2i, max_scale: float) -> void:
@@ -1516,59 +1625,60 @@ func _spawn_prismatic_mandala(origin: Vector2i, max_scale: float) -> void:
 	for i: int in range(6):
 		var col: Color = rainbow[i]
 		var pack: Dictionary = _mesh_factory.get_blast_vfx_pack(col, "mandala_%d" % i)
-		var petal := MeshInstance3D.new()
-		petal.mesh = pack["spark"] as Mesh
-		petal.material_override = pack["mat"] as Material
-		petal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		petal.position = center_w
-		petal.scale = Vector3(1.2, 2.2, 1.2)
 		var ang: float = TAU * float(i) / 6.0
-		petal.rotation = Vector3(0.0, 0.0, ang)
-		_vfx_root.add_child(petal)
 		var dest: Vector3 = center_w + Vector3(cos(ang) * max_scale * 0.82, sin(ang) * max_scale * 0.82, 0.28)
-		var tw: Tween = petal.create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(petal, "position", dest, 0.50).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.tween_property(petal, "rotation_degrees", Vector3(180.0, 240.0, rad_to_deg(ang) + 210.0), 0.56)
-		tw.tween_property(petal, "scale", Vector3.ZERO, 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.finished.connect(petal.queue_free)
+		_spawn_pooled_particle(
+			pack["spark"] as Mesh, pack["mat"] as Material,
+			center_w, center_w, dest, Vector3(1.2, 2.2, 1.2), Vector3(0.0, 0.0, rad_to_deg(ang)), Vector3(320.0, 420.0, 370.0), 0.0, 0.56
+		)
 
 
 func _spawn_candy_rain_shower(count: int = 12) -> void:
-	if _vfx_root == null or _mesh_factory == null:
+	if _vfx_pool_root == null or _mesh_factory == null:
 		return
 	var types_n: int = clampi(model.piece_types, 4, 6)
-	for i: int in range(count):
+	var cap: int = mini(count, 6 if OS.has_feature("mobile") else 10)
+	for i: int in range(cap):
 		var pt: int = i % types_n
-		var candy: Node3D = _mesh_factory.build_candy_visual(current_theme_id, pt)
+		var rkey: String = "%s_%d" % [current_theme_id, pt]
+		var arr: Array = _rain_pool.get(rkey, []) as Array
+		var candy: Node3D
+		if arr.is_empty():
+			candy = _mesh_factory.build_candy_visual(current_theme_id, pt)
+			_vfx_pool_root.add_child(candy)
+		else:
+			candy = arr.pop_back() as Node3D
 		candy.scale = Vector3.ONE * randf_range(0.45, 0.72)
 		var sx: float = randf_range(-4.2, 4.2)
 		var sy: float = randf_range(5.4, 8.2) + float(i) * 0.16
 		var sz: float = randf_range(0.9, 2.6)
-		candy.position = Vector3(sx, sy, sz)
+		var p0 := Vector3(sx, sy, sz)
+		var p1 := Vector3(sx + randf_range(-1.9, 1.9), randf_range(-8.4, -7.2), sz)
+		candy.position = p0
 		candy.rotation_degrees = Vector3(randf_range(0.0, 360.0), randf_range(0.0, 360.0), randf_range(0.0, 360.0))
-		_vfx_root.add_child(candy)
-
-		var end_x: float = sx + randf_range(-1.9, 1.9)
-		var end_y: float = randf_range(-8.4, -7.2)
+		candy.visible = true
 		var dur: float = randf_range(0.85, 1.35)
-		var spin := Vector3(randf_range(-340.0, 340.0), randf_range(-360.0, 360.0), randf_range(-340.0, 340.0))
-		var tw: Tween = candy.create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(candy, "position", Vector3(end_x, end_y, sz), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(candy, "rotation_degrees", candy.rotation_degrees + spin, dur)
-		tw.finished.connect(candy.queue_free)
+		var rot_vel := Vector3(randf_range(-340.0, 340.0), randf_range(-360.0, 360.0), randf_range(-340.0, 340.0)) / dur
+		_active_rain.append({
+			"node": candy,
+			"key": rkey,
+			"p0": p0,
+			"p1": p1,
+			"rot_vel": rot_vel,
+			"t": 0.0,
+			"dur": dur,
+		})
 
 
 func _spawn_zap_beam(from_cell: Vector2i, to_cell: Vector2i, col: Color) -> void:
-	var pack: Dictionary = _mesh_factory.get_blast_vfx_pack(col, "zap_" + col.to_html(false))
+	var pack: Dictionary = _mesh_factory.get_blast_vfx_pack(col, "cryst_" + col.to_html(false))
 	var ice_pack: Dictionary = _mesh_factory.get_blast_vfx_pack(Color(0.86, 0.96, 1.0), "zap_ice")
 	var p0: Vector3 = grid_to_world(from_cell) + Vector3(0.0, 0.0, 0.28)
 	var p1: Vector3 = grid_to_world(to_cell) + Vector3(0.0, 0.0, 0.28)
 	var diff: Vector3 = p1 - p0
 	var length: float = maxf(diff.length(), 0.2)
 
-	# Delicate crystalline filament + 6 spinning crystal shards along the arc
+	# Delicate crystalline filament + spinning crystal shards along the arc (pooled!)
 	var beam := MeshInstance3D.new()
 	beam.mesh = pack["beam"] as Mesh
 	beam.material_override = pack["soft_mat"] as Material
@@ -1583,23 +1693,17 @@ func _spawn_zap_beam(from_cell: Vector2i, to_cell: Vector2i, col: Color) -> void
 	tw.tween_property(beam, "scale", Vector3(0.005, length, 0.005), 0.30)
 	tw.finished.connect(beam.queue_free)
 
-	for s_idx: int in range(6):
-		var t: float = float(s_idx + 1) / 7.0
+	var shard_n: int = 4 if OS.has_feature("mobile") else 6
+	for s_idx: int in range(shard_n):
+		var t: float = float(s_idx + 1) / float(shard_n + 1)
 		var pk: Dictionary = pack if (s_idx % 2 == 0) else ice_pack
-		var sh := MeshInstance3D.new()
-		sh.mesh = (pk["crystal"] if s_idx % 2 == 0 else pk["star"]) as Mesh
-		sh.material_override = pk["crystal_mat"] as Material
-		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var sp_pos: Vector3 = p0.lerp(p1, t) + Vector3(randf_range(-0.14, 0.14), randf_range(-0.14, 0.14), 0.08)
-		sh.position = sp_pos
-		sh.scale = Vector3.ONE * randf_range(0.75, 1.15)
-		_vfx_root.add_child(sh)
-		var stw: Tween = sh.create_tween()
-		stw.set_parallel(true)
-		stw.tween_property(sh, "position", sp_pos + Vector3(randf_range(-0.22, 0.22), randf_range(-0.22, 0.22), 0.25), 0.44)
-		stw.tween_property(sh, "rotation_degrees", Vector3(200.0, 260.0, 300.0), 0.50)
-		stw.chain().tween_property(sh, "scale", Vector3.ZERO, 0.14)
-		stw.finished.connect(sh.queue_free)
+		var sp_end: Vector3 = sp_pos + Vector3(randf_range(-0.22, 0.22), randf_range(-0.22, 0.22), 0.25)
+		_spawn_pooled_particle(
+			(pk["crystal"] if s_idx % 2 == 0 else pk["star"]) as Mesh,
+			pk["crystal_mat"] as Material,
+			sp_pos, sp_pos, sp_end, Vector3.ONE * randf_range(0.75, 1.15), Vector3.ZERO, Vector3(360.0, 460.0, 520.0), 0.0, 0.52
+		)
 
 	_spawn_ring_burst(to_cell, col, 1.05)
 

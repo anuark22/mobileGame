@@ -21,6 +21,7 @@ var _idle_phase: float = 0.0
 var _hint_time: float = 0.0
 var _rest_pos: Vector3 = Vector3.ZERO
 var _is_falling_or_swapping: bool = false
+var _factory_ref: CandyMeshFactory
 
 
 ## Advances expressive front-facing Pixar sway, Color Bomb rotation, and subtle special trembles.
@@ -77,6 +78,7 @@ func setup(
 	piece_type = p_piece_type
 	special_type = p_special_type
 	grid_pos = p_grid_pos
+	_factory_ref = factory
 	is_hinted = false
 	_hint_time = 0.0
 	_idle_phase = float(p_grid_pos.x * 7 + p_grid_pos.y * 13) * 0.42
@@ -100,16 +102,9 @@ func setup(
 		_visual_root = factory.build_candy_visual(theme_id, piece_type)
 	add_child(_visual_root)
 
-	if _selection_ring == null:
-		_selection_ring = factory.build_selection_ring()
+	if _selection_ring != null:
 		_selection_ring.visible = false
-		add_child(_selection_ring)
-
-	if _hint_ring == null:
-		_hint_ring = factory.build_hint_ring()
-		_hint_ring.visible = false
-		add_child(_hint_ring)
-	else:
+	if _hint_ring != null:
 		_hint_ring.visible = false
 
 
@@ -123,6 +118,9 @@ func set_rest_position(pos: Vector3) -> void:
 func set_hint_active(active: bool) -> void:
 	is_hinted = active
 	_hint_time = 0.0
+	if active and _hint_ring == null and _factory_ref != null:
+		_hint_ring = _factory_ref.build_hint_ring()
+		add_child(_hint_ring)
 	if _hint_ring != null:
 		_hint_ring.visible = active
 		_hint_ring.scale = Vector3.ONE
@@ -133,6 +131,9 @@ func set_hint_active(active: bool) -> void:
 ## Toggles selection ring visibility and elastic focus scale without mutating shared materials.
 func set_selected(selected: bool) -> void:
 	is_selected = selected
+	if selected and _selection_ring == null and _factory_ref != null:
+		_selection_ring = _factory_ref.build_selection_ring()
+		add_child(_selection_ring)
 	if _selection_ring != null:
 		_selection_ring.visible = selected
 
