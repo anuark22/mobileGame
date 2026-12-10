@@ -99,10 +99,10 @@ func _build_ui() -> void:
 	var safe_margin := MarginContainer.new()
 	ThemeStyler.make_full_rect(safe_margin)
 	safe_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	safe_margin.add_theme_constant_override("margin_left", 64)
-	safe_margin.add_theme_constant_override("margin_right", 64)
-	safe_margin.add_theme_constant_override("margin_top", 88)
-	safe_margin.add_theme_constant_override("margin_bottom", 48)
+	safe_margin.add_theme_constant_override("margin_left", 24)
+	safe_margin.add_theme_constant_override("margin_right", 24)
+	safe_margin.add_theme_constant_override("margin_top", 56)
+	safe_margin.add_theme_constant_override("margin_bottom", 32)
 	add_child(safe_margin)
 
 	var center := CenterContainer.new()
@@ -136,7 +136,9 @@ func _build_ui() -> void:
 
 	var title := Label.new()
 	title.text = "MAPA DE MUNDOS"
-	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.05, 0.95))
+	title.add_theme_constant_override("outline_size", 5)
 	title_box.add_child(title)
 
 	var stats_row := HBoxContainer.new()
@@ -146,21 +148,21 @@ func _build_ui() -> void:
 	_total_stars_label = Label.new()
 	_total_stars_label.text = "★ 0 / 90"
 	_total_stars_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
-	_total_stars_label.add_theme_font_size_override("font_size", 21)
+	_total_stars_label.add_theme_font_size_override("font_size", 26)
 	stats_row.add_child(_total_stars_label)
 
 	_coins_label = Label.new()
 	_coins_label.text = "Monedas: 120"
 	_coins_label.add_theme_color_override("font_color", Color(0.98, 0.82, 0.45))
-	_coins_label.add_theme_font_size_override("font_size", 21)
+	_coins_label.add_theme_font_size_override("font_size", 26)
 	stats_row.add_child(_coins_label)
 
 	_shop_btn = Button.new()
 	_shop_btn.text = "Tienda"
 	_shop_btn.icon = load("res://assets/ui/icon_shop.svg") as Texture2D
 	_shop_btn.expand_icon = true
-	_shop_btn.custom_minimum_size = Vector2(130, 54)
-	_shop_btn.add_theme_font_size_override("font_size", 19)
+	_shop_btn.custom_minimum_size = Vector2(156, 68)
+	_shop_btn.add_theme_font_size_override("font_size", 24)
 	_shop_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		shop_requested.emit()
@@ -170,7 +172,7 @@ func _build_ui() -> void:
 	_settings_btn = Button.new()
 	_settings_btn.icon = load("res://assets/ui/icon_gear.svg") as Texture2D
 	_settings_btn.expand_icon = true
-	_settings_btn.custom_minimum_size = Vector2(58, 56)
+	_settings_btn.custom_minimum_size = Vector2(68, 68)
 	_settings_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		settings_requested.emit()
@@ -179,8 +181,8 @@ func _build_ui() -> void:
 
 	_close_btn = Button.new()
 	_close_btn.text = "X"
-	_close_btn.custom_minimum_size = Vector2(54, 56)
-	_close_btn.add_theme_font_size_override("font_size", 22)
+	_close_btn.custom_minimum_size = Vector2(68, 68)
+	_close_btn.add_theme_font_size_override("font_size", 28)
 	_close_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		close_map()
@@ -197,8 +199,8 @@ func _build_ui() -> void:
 		var tab_btn := Button.new()
 		tab_btn.text = tab_names[i]
 		tab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab_btn.custom_minimum_size = Vector2(0, 56)
-		tab_btn.add_theme_font_size_override("font_size", 19)
+		tab_btn.custom_minimum_size = Vector2(0, 72)
+		tab_btn.add_theme_font_size_override("font_size", 24)
 		var world_idx: int = i
 		tab_btn.pressed.connect(func() -> void:
 			AudioManager.play_sfx("click")
@@ -237,17 +239,17 @@ func _build_ui() -> void:
 	b_hbox.add_child(b_left)
 
 	_world_title_label = Label.new()
-	_world_title_label.add_theme_font_size_override("font_size", 30)
+	_world_title_label.add_theme_font_size_override("font_size", 36)
 	b_left.add_child(_world_title_label)
 
 	_world_sub_label = Label.new()
 	_world_sub_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_world_sub_label.add_theme_font_size_override("font_size", 20)
+	_world_sub_label.add_theme_font_size_override("font_size", 25)
 	b_left.add_child(_world_sub_label)
 
 	_world_stars_label = Label.new()
 	_world_stars_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
-	_world_stars_label.add_theme_font_size_override("font_size", 26)
+	_world_stars_label.add_theme_font_size_override("font_size", 32)
 	_world_stars_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	b_hbox.add_child(_world_stars_label)
 
@@ -271,8 +273,8 @@ func _build_ui() -> void:
 	_back_btn = Button.new()
 	_back_btn.text = "Volver al Juego"
 	_back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_back_btn.custom_minimum_size = Vector2(0, 62)
-	_back_btn.add_theme_font_size_override("font_size", 21)
+	_back_btn.custom_minimum_size = Vector2(0, 78)
+	_back_btn.add_theme_font_size_override("font_size", 27)
 	_back_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		close_map()
@@ -281,8 +283,8 @@ func _build_ui() -> void:
 
 	_quit_btn = Button.new()
 	_quit_btn.text = "Salir del Juego"
-	_quit_btn.custom_minimum_size = Vector2(220, 62)
-	_quit_btn.add_theme_font_size_override("font_size", 21)
+	_quit_btn.custom_minimum_size = Vector2(260, 78)
+	_quit_btn.add_theme_font_size_override("font_size", 27)
 	_quit_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		quit_requested.emit()
@@ -371,10 +373,10 @@ func _refresh_levels() -> void:
 
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 142)
+		btn.custom_minimum_size = Vector2(0, 182)
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.disabled = not unlocked
-		btn.add_theme_font_size_override("font_size", 18)
+		btn.add_theme_font_size_override("font_size", 27)
 
 		var star_text: String = ""
 		for s: int in range(3):

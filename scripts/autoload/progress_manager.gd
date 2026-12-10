@@ -10,6 +10,7 @@ var best_scores: Dictionary = {}
 var stars: Dictionary = {}
 var unlocked_levels: Dictionary = {}
 var tutorial_completed: bool = false
+var seen_specials: Dictionary = {}
 
 
 func _ready() -> void:
@@ -20,6 +21,7 @@ func load_progress() -> void:
 	best_scores.clear()
 	stars.clear()
 	unlocked_levels.clear()
+	seen_specials.clear()
 	tutorial_completed = false
 	for lv_id: int in DEFAULT_UNLOCKED_LEVELS:
 		unlocked_levels[str(lv_id)] = true
@@ -42,6 +44,11 @@ func load_progress() -> void:
 		for key in saved_unlocks.keys():
 			if bool(saved_unlocks[key]):
 				unlocked_levels[str(key)] = true
+	if data.get("seen_specials") is Dictionary:
+		var saved_seen: Dictionary = data["seen_specials"] as Dictionary
+		for key in saved_seen.keys():
+			if bool(saved_seen[key]):
+				seen_specials[str(key)] = true
 
 
 func save_progress() -> void:
@@ -50,10 +57,23 @@ func save_progress() -> void:
 		"stars": stars,
 		"unlocked_levels": unlocked_levels,
 		"tutorial_completed": tutorial_completed,
+		"seen_specials": seen_specials,
 	}
 	var file: FileAccess = FileAccess.open(PROGRESS_PATH, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(payload, "\t"))
+
+
+func has_seen_special(category: String) -> bool:
+	return bool(seen_specials.get(category, false))
+
+
+func mark_special_seen(category: String) -> void:
+	if category == "" or has_seen_special(category):
+		return
+	seen_specials[category] = true
+	save_progress()
+	progress_changed.emit()
 
 
 func mark_tutorial_completed() -> void:
@@ -93,9 +113,9 @@ func get_world_stars(start_level_id: int, end_level_id: int) -> int:
 
 func record_level_win(level_id: int, score: int, target_score: int) -> int:
 	var earned_stars: int = 1
-	if score >= int(ceil(float(target_score) * 1.75)):
+	if score >= int(ceil(float(target_score) * 1.42)):
 		earned_stars = 3
-	elif score >= int(ceil(float(target_score) * 1.35)):
+	elif score >= int(ceil(float(target_score) * 1.20)):
 		earned_stars = 2
 
 	var key: String = str(level_id)
@@ -123,6 +143,7 @@ func reset_progress() -> void:
 	best_scores.clear()
 	stars.clear()
 	unlocked_levels.clear()
+	seen_specials.clear()
 	tutorial_completed = false
 	for lv_id: int in DEFAULT_UNLOCKED_LEVELS:
 		unlocked_levels[str(lv_id)] = true

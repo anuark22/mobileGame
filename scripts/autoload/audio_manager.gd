@@ -111,6 +111,11 @@ func _generate_sfx_clips() -> void:
 	_sfx_clips["ice_break"] = _synth_sequence([1240.0, 1680.0, 2120.0], 0.045, 0.26)
 	_sfx_clips["choco_melt"] = _synth_sweep(380.0, 150.0, 0.20, 0.32)
 	_sfx_clips["cloud_poof"] = _synth_sweep(420.0, 740.0, 0.16, 0.24)
+	_sfx_clips["special_spawn"] = _synth_sequence([659.25, 880.0, 1174.66, 1567.98], 0.055, 0.30)
+	_sfx_clips["striped_blast"] = _synth_sweep(1380.0, 260.0, 0.24, 0.34)
+	_sfx_clips["wrapped_boom"] = _synth_explosion()
+	_sfx_clips["color_zap"] = _synth_sequence([587.33, 783.99, 987.77, 1318.51, 1760.0], 0.048, 0.30)
+	_sfx_clips["mega_combo"] = _synth_sequence([261.63, 392.0, 523.25, 783.99, 1046.5, 1567.98], 0.055, 0.34)
 
 
 func _get_or_build_bgm(world_index: int) -> AudioStreamWAV:
@@ -173,6 +178,22 @@ func _synth_pop() -> AudioStreamWAV:
 		phase += TAU * freq / float(SAMPLE_RATE)
 		var env: float = exp(-t * 10.0) * minf(1.0, t * 25.0)
 		samples[i] = (sin(phase) * 0.75 + sin(phase * 2.0) * 0.25) * env * 0.38
+	return _pack_wav(samples, false)
+
+
+func _synth_explosion() -> AudioStreamWAV:
+	var duration: float = 0.34
+	var count: int = int(duration * SAMPLE_RATE)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var phase: float = 0.0
+	for i: int in range(count):
+		var t: float = float(i) / float(count)
+		var freq: float = lerpf(240.0, 48.0, sqrt(t))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var crunch: float = sin(float(i) * 1.37) * exp(-t * 14.0) * 0.25
+		var env: float = exp(-t * 7.5) * minf(1.0, t * 40.0)
+		samples[i] = clampf((sin(phase) * env + crunch) * 0.44, -0.95, 0.95)
 	return _pack_wav(samples, false)
 
 

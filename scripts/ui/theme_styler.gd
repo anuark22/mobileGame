@@ -361,14 +361,16 @@ static func apply_button_theme(
 	if btn == null:
 		return
 	var border_col: Color = border_override if border_override.r >= 0.0 else bg.lightened(0.36)
-	btn.add_theme_stylebox_override("normal", make_candy_button_box(bg, border_col, radius, 4, 4))
-	btn.add_theme_stylebox_override("hover", make_candy_button_box(hover, border_col.lightened(0.14), radius, 4, 4))
-	btn.add_theme_stylebox_override("pressed", make_candy_button_box(bg.darkened(0.16), border_col, radius, 4, 0))
+	btn.add_theme_stylebox_override("normal", make_candy_button_box(bg, border_col, radius, 4, 7))
+	btn.add_theme_stylebox_override("hover", make_candy_button_box(hover, border_col.lightened(0.14), radius, 4, 7))
+	btn.add_theme_stylebox_override("pressed", make_candy_button_box(bg.darkened(0.16), border_col, radius, 4, 1))
 	btn.add_theme_stylebox_override(
 		"disabled",
 		make_candy_button_box(Color(bg.r, bg.g, bg.b, 0.36), Color(border_col.r, border_col.g, border_col.b, 0.36), radius, 3, 2)
 	)
-	attach_gloss_overlay(btn, border_col.lightened(0.25), 0.19, 0.15)
+	btn.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.05, 0.95))
+	btn.add_theme_constant_override("outline_size", 5)
+	attach_gloss_overlay(btn, border_col.lightened(0.28), 0.24, 0.18)
 	attach_bouncy_feel(btn)
 
 

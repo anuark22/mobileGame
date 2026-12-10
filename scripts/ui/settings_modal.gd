@@ -118,10 +118,10 @@ func _build_ui() -> void:
 	var safe_margin := MarginContainer.new()
 	ThemeStyler.make_full_rect(safe_margin)
 	safe_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	safe_margin.add_theme_constant_override("margin_left", 64)
-	safe_margin.add_theme_constant_override("margin_right", 64)
-	safe_margin.add_theme_constant_override("margin_top", 88)
-	safe_margin.add_theme_constant_override("margin_bottom", 48)
+	safe_margin.add_theme_constant_override("margin_left", 24)
+	safe_margin.add_theme_constant_override("margin_right", 24)
+	safe_margin.add_theme_constant_override("margin_top", 56)
+	safe_margin.add_theme_constant_override("margin_bottom", 32)
 	add_child(safe_margin)
 
 	var center := CenterContainer.new()
@@ -166,7 +166,7 @@ func _build_ui() -> void:
 
 	var gear_tex := TextureRect.new()
 	gear_tex.texture = ResourceLoader.load("res://assets/ui/icon_gear.svg") as Texture2D
-	gear_tex.custom_minimum_size = Vector2(36, 36)
+	gear_tex.custom_minimum_size = Vector2(44, 44)
 	gear_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	gear_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tb_hbox.add_child(gear_tex)
@@ -174,15 +174,15 @@ func _build_ui() -> void:
 	var title := Label.new()
 	title.text = "AJUSTES DULCES"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", 44)
 	title.add_theme_color_override("font_outline_color", Color(0.10, 0.04, 0.06, 0.90))
-	title.add_theme_constant_override("outline_size", 4)
+	title.add_theme_constant_override("outline_size", 6)
 	tb_hbox.add_child(title)
 
 	_close_btn = Button.new()
 	_close_btn.text = "✕"
-	_close_btn.custom_minimum_size = Vector2(64, 58)
-	_close_btn.add_theme_font_size_override("font_size", 24)
+	_close_btn.custom_minimum_size = Vector2(82, 76)
+	_close_btn.add_theme_font_size_override("font_size", 34)
 	_close_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		close_modal()
@@ -218,7 +218,7 @@ func _build_ui() -> void:
 	var audio_hdr := Label.new()
 	audio_hdr.text = "Sonido y Música"
 	audio_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.56))
-	audio_hdr.add_theme_font_size_override("font_size", 21)
+	audio_hdr.add_theme_font_size_override("font_size", 27)
 	audio_v.add_child(audio_hdr)
 
 	var master_row: Dictionary = _create_slider_row("Volumen General", audio_v)
@@ -243,14 +243,14 @@ func _build_ui() -> void:
 	_music_mute = CheckButton.new()
 	_music_mute.text = "Silenciar música"
 	_music_mute.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_music_mute.add_theme_font_size_override("font_size", 19)
+	_music_mute.add_theme_font_size_override("font_size", 24)
 	_music_mute.toggled.connect(_on_music_mute_toggled)
 	mute_grid.add_child(_music_mute)
 
 	_sfx_mute = CheckButton.new()
 	_sfx_mute.text = "Silenciar efectos"
 	_sfx_mute.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sfx_mute.add_theme_font_size_override("font_size", 19)
+	_sfx_mute.add_theme_font_size_override("font_size", 24)
 	_sfx_mute.toggled.connect(_on_sfx_mute_toggled)
 	mute_grid.add_child(_sfx_mute)
 
@@ -272,7 +272,7 @@ func _build_ui() -> void:
 	var perf_hdr := Label.new()
 	perf_hdr.text = "Juego y Rendimiento"
 	perf_hdr.add_theme_color_override("font_color", Color(0.76, 0.94, 0.88))
-	perf_hdr.add_theme_font_size_override("font_size", 21)
+	perf_hdr.add_theme_font_size_override("font_size", 27)
 	perf_v.add_child(perf_hdr)
 
 	var fps_hbox := HBoxContainer.new()
@@ -282,12 +282,12 @@ func _build_ui() -> void:
 	var fps_lbl := Label.new()
 	fps_lbl.text = "Límite de FPS"
 	fps_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fps_lbl.add_theme_font_size_override("font_size", 22)
+	fps_lbl.add_theme_font_size_override("font_size", 26)
 	fps_hbox.add_child(fps_lbl)
 
 	_fps_option = OptionButton.new()
-	_fps_option.custom_minimum_size = Vector2(260, 54)
-	_fps_option.add_theme_font_size_override("font_size", 20)
+	_fps_option.custom_minimum_size = Vector2(300, 64)
+	_fps_option.add_theme_font_size_override("font_size", 25)
 	_fps_option.add_item("Auto (VSync)", 0)
 	_fps_option.add_item("60 FPS", 60)
 	_fps_option.add_item("120 FPS", 120)
@@ -296,20 +296,20 @@ func _build_ui() -> void:
 
 	_show_fps_check = CheckButton.new()
 	_show_fps_check.text = "Mostrar contador de FPS"
-	_show_fps_check.add_theme_font_size_override("font_size", 19)
+	_show_fps_check.add_theme_font_size_override("font_size", 24)
 	_show_fps_check.toggled.connect(_on_show_fps_toggled)
 	perf_v.add_child(_show_fps_check)
 
 	_unlock_all_check = CheckButton.new()
 	_unlock_all_check.text = "Desbloquear 30 niveles (Prueba)"
-	_unlock_all_check.add_theme_font_size_override("font_size", 19)
+	_unlock_all_check.add_theme_font_size_override("font_size", 24)
 	_unlock_all_check.toggled.connect(_on_unlock_all_toggled)
 	perf_v.add_child(_unlock_all_check)
 
 	_tutorial_btn = Button.new()
 	_tutorial_btn.text = "Repetir Tutorial Interactivo"
-	_tutorial_btn.custom_minimum_size = Vector2(0, 56)
-	_tutorial_btn.add_theme_font_size_override("font_size", 21)
+	_tutorial_btn.custom_minimum_size = Vector2(0, 72)
+	_tutorial_btn.add_theme_font_size_override("font_size", 26)
 	_tutorial_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		visible = false
@@ -353,8 +353,8 @@ func _build_ui() -> void:
 	if OS.is_debug_build():
 		_admin_btn = Button.new()
 		_admin_btn.text = "Consola Admin (DEV)"
-		_admin_btn.custom_minimum_size = Vector2(0, 58)
-		_admin_btn.add_theme_font_size_override("font_size", 21)
+		_admin_btn.custom_minimum_size = Vector2(0, 70)
+		_admin_btn.add_theme_font_size_override("font_size", 26)
 		_admin_btn.pressed.connect(func() -> void:
 			AudioManager.play_sfx("click")
 			visible = false
@@ -389,31 +389,31 @@ func _create_slider_row(label_text: String, parent: VBoxContainer) -> Dictionary
 	var lbl := Label.new()
 	lbl.text = label_text
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl.add_theme_font_size_override("font_size", 21)
+	lbl.add_theme_font_size_override("font_size", 30)
 	top.add_child(lbl)
 
 	var pct_pill := PanelContainer.new()
-	pct_pill.add_theme_stylebox_override("panel", ThemeStyler.make_candy_panel_box(Color(0.14, 0.08, 0.10, 0.92), Color(0.86, 0.66, 0.36), 10, 2))
+	pct_pill.add_theme_stylebox_override("panel", ThemeStyler.make_candy_panel_box(Color(0.14, 0.08, 0.10, 0.92), Color(0.86, 0.66, 0.36), 12, 3))
 	top.add_child(pct_pill)
 
 	var pm := MarginContainer.new()
-	pm.add_theme_constant_override("margin_left", 10)
-	pm.add_theme_constant_override("margin_right", 10)
-	pm.add_theme_constant_override("margin_top", 2)
-	pm.add_theme_constant_override("margin_bottom", 2)
+	pm.add_theme_constant_override("margin_left", 14)
+	pm.add_theme_constant_override("margin_right", 14)
+	pm.add_theme_constant_override("margin_top", 4)
+	pm.add_theme_constant_override("margin_bottom", 4)
 	pct_pill.add_child(pm)
 
 	var pct := Label.new()
 	pct.text = "85%"
 	pct.add_theme_color_override("font_color", Color(1.0, 0.88, 0.48))
-	pct.add_theme_font_size_override("font_size", 19)
+	pct.add_theme_font_size_override("font_size", 28)
 	pm.add_child(pct)
 
 	var slider := HSlider.new()
 	slider.min_value = 0.0
 	slider.max_value = 100.0
 	slider.step = 1.0
-	slider.custom_minimum_size = Vector2(0, 44)
+	slider.custom_minimum_size = Vector2(0, 58)
 	row.add_child(slider)
 
 	return {"slider": slider, "pct": pct}
@@ -423,8 +423,8 @@ func _make_action_btn(text: String, parent: GridContainer) -> Button:
 	var btn := Button.new()
 	btn.text = text
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.custom_minimum_size = Vector2(0, 64)
-	btn.add_theme_font_size_override("font_size", 22)
+	btn.custom_minimum_size = Vector2(0, 88)
+	btn.add_theme_font_size_override("font_size", 32)
 	parent.add_child(btn)
 	return btn
 

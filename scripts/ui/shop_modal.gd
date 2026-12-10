@@ -74,10 +74,10 @@ func _build_ui() -> void:
 	var safe_margin := MarginContainer.new()
 	ThemeStyler.make_full_rect(safe_margin)
 	safe_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	safe_margin.add_theme_constant_override("margin_left", 64)
-	safe_margin.add_theme_constant_override("margin_right", 64)
-	safe_margin.add_theme_constant_override("margin_top", 88)
-	safe_margin.add_theme_constant_override("margin_bottom", 48)
+	safe_margin.add_theme_constant_override("margin_left", 24)
+	safe_margin.add_theme_constant_override("margin_right", 24)
+	safe_margin.add_theme_constant_override("margin_top", 56)
+	safe_margin.add_theme_constant_override("margin_bottom", 32)
 	add_child(safe_margin)
 
 	var center := CenterContainer.new()
@@ -107,7 +107,7 @@ func _build_ui() -> void:
 
 	var shop_icon := TextureRect.new()
 	shop_icon.texture = load("res://assets/ui/icon_shop.svg") as Texture2D
-	shop_icon.custom_minimum_size = Vector2(46, 46)
+	shop_icon.custom_minimum_size = Vector2(54, 54)
 	shop_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shop_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	header.add_child(shop_icon)
@@ -115,7 +115,9 @@ func _build_ui() -> void:
 	var title := Label.new()
 	title.text = "TIENDA DULCE"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.05, 0.95))
+	title.add_theme_constant_override("outline_size", 6)
 	header.add_child(title)
 
 	var coin_pill := PanelContainer.new()
@@ -126,19 +128,19 @@ func _build_ui() -> void:
 	header.add_child(coin_pill)
 
 	var cp_margin := MarginContainer.new()
-	cp_margin.add_theme_constant_override("margin_left", 14)
-	cp_margin.add_theme_constant_override("margin_right", 14)
-	cp_margin.add_theme_constant_override("margin_top", 6)
-	cp_margin.add_theme_constant_override("margin_bottom", 6)
+	cp_margin.add_theme_constant_override("margin_left", 16)
+	cp_margin.add_theme_constant_override("margin_right", 16)
+	cp_margin.add_theme_constant_override("margin_top", 8)
+	cp_margin.add_theme_constant_override("margin_bottom", 8)
 	coin_pill.add_child(cp_margin)
 
 	var cp_hbox := HBoxContainer.new()
-	cp_hbox.add_theme_constant_override("separation", 8)
+	cp_hbox.add_theme_constant_override("separation", 10)
 	cp_margin.add_child(cp_hbox)
 
 	var coin_tex := TextureRect.new()
 	coin_tex.texture = load("res://assets/ui/icon_coin.svg") as Texture2D
-	coin_tex.custom_minimum_size = Vector2(30, 30)
+	coin_tex.custom_minimum_size = Vector2(36, 36)
 	coin_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	coin_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	cp_hbox.add_child(coin_tex)
@@ -146,13 +148,13 @@ func _build_ui() -> void:
 	_coins_label = Label.new()
 	_coins_label.text = "120"
 	_coins_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.42))
-	_coins_label.add_theme_font_size_override("font_size", 24)
+	_coins_label.add_theme_font_size_override("font_size", 30)
 	cp_hbox.add_child(_coins_label)
 
 	_close_btn = Button.new()
 	_close_btn.text = "X"
-	_close_btn.custom_minimum_size = Vector2(56, 52)
-	_close_btn.add_theme_font_size_override("font_size", 22)
+	_close_btn.custom_minimum_size = Vector2(70, 66)
+	_close_btn.add_theme_font_size_override("font_size", 30)
 	_close_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		close_shop()
@@ -174,7 +176,7 @@ func _build_ui() -> void:
 	sub.text = "Gana Monedas Caramelo superando niveles y úsalas en comodines:"
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_color_override("font_color", Color(0.86, 0.82, 0.88))
-	sub.add_theme_font_size_override("font_size", 18)
+	sub.add_theme_font_size_override("font_size", 24)
 	vbox.add_child(sub)
 
 	# Booster Items List
@@ -182,8 +184,17 @@ func _build_ui() -> void:
 	_items_box.add_theme_constant_override("separation", 12)
 	vbox.add_child(_items_box)
 
+	var added_special_hdr: bool = false
 	for item: Dictionary in EconomyManager.BOOSTER_CATALOG:
 		var bid: String = str(item["id"])
+		if bool(item.get("dock_only_when_owned", false)) and not added_special_hdr:
+			added_special_hdr = true
+			var sp_hdr := Label.new()
+			sp_hdr.text = "Fichas Especiales (aparecen en tu barra inferior al comprarlas):"
+			sp_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sp_hdr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.42))
+			sp_hdr.add_theme_font_size_override("font_size", 24)
+			_items_box.add_child(sp_hdr)
 		var row_panel := PanelContainer.new()
 		row_panel.add_theme_stylebox_override(
 			"panel",
@@ -204,37 +215,37 @@ func _build_ui() -> void:
 
 		var icon := TextureRect.new()
 		icon.texture = load(str(item["icon"])) as Texture2D
-		icon.custom_minimum_size = Vector2(58, 58)
+		icon.custom_minimum_size = Vector2(72, 72)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		rh.add_child(icon)
 
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_theme_constant_override("separation", 3)
+		info.add_theme_constant_override("separation", 4)
 		rh.add_child(info)
 
 		var name_lbl := Label.new()
 		name_lbl.text = str(item["name"])
-		name_lbl.add_theme_font_size_override("font_size", 22)
+		name_lbl.add_theme_font_size_override("font_size", 31)
 		info.add_child(name_lbl)
 
 		var desc_lbl := Label.new()
 		desc_lbl.text = str(item["desc"])
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.80))
-		desc_lbl.add_theme_font_size_override("font_size", 17)
+		desc_lbl.add_theme_font_size_override("font_size", 25)
 		info.add_child(desc_lbl)
 
 		var owned_lbl := Label.new()
 		owned_lbl.add_theme_color_override("font_color", Color(0.65, 0.92, 0.72))
-		owned_lbl.add_theme_font_size_override("font_size", 17)
+		owned_lbl.add_theme_font_size_override("font_size", 25)
 		info.add_child(owned_lbl)
 		_owned_labels[bid] = owned_lbl
 
 		var buy_btn := Button.new()
-		buy_btn.custom_minimum_size = Vector2(166, 58)
-		buy_btn.add_theme_font_size_override("font_size", 19)
+		buy_btn.custom_minimum_size = Vector2(228, 84)
+		buy_btn.add_theme_font_size_override("font_size", 28)
 		buy_btn.text = "Comprar · %d" % int(item["cost"])
 		buy_btn.pressed.connect(func() -> void:
 			if EconomyManager.buy_booster(bid):
@@ -253,7 +264,7 @@ func _build_ui() -> void:
 	premium_lbl.text = "Paquetes con dinero real (Próximamente):"
 	premium_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	premium_lbl.add_theme_color_override("font_color", Color(0.85, 0.78, 0.68))
-	premium_lbl.add_theme_font_size_override("font_size", 18)
+	premium_lbl.add_theme_font_size_override("font_size", 23)
 	vbox.add_child(premium_lbl)
 
 	var packs_row := HBoxContainer.new()
@@ -263,10 +274,10 @@ func _build_ui() -> void:
 	for pack: Dictionary in EconomyManager.REAL_MONEY_PACKS_PREVIEW:
 		var p_btn := Button.new()
 		p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		p_btn.custom_minimum_size = Vector2(0, 74)
+		p_btn.custom_minimum_size = Vector2(0, 90)
 		p_btn.disabled = true
 		p_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		p_btn.add_theme_font_size_override("font_size", 16)
+		p_btn.add_theme_font_size_override("font_size", 21)
 		var short_name: String = str(pack["name"]).replace(" de ", " ").replace(" (Boosters + 3000)", "")
 		var short_price: String = str(pack["price"]).replace(" USD", "")
 		p_btn.text = "%s\n%s · Pronto" % [short_name, short_price]

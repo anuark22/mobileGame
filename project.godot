@@ -13,13 +13,9 @@ config_version=5
 config/name="CandyMatch 3D"
 config/description="3D Match-3 mobile puzzle game built with Godot 4.7 and GDScript."
 run/main_scene="res://scenes/main/main.tscn"
+config/auto_accept_quit=false
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
-config/auto_accept_quit=false
-
-[audio]
-
-buses/default_bus_layout="res://default_bus_layout.tres"
 
 [autoload]
 
@@ -39,7 +35,6 @@ window/size/window_height_override=960
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
-window/vsync/vsync_mode=1
 
 [gui]
 
@@ -52,7 +47,6 @@ pointing/emulate_touch_from_mouse=true
 [rendering]
 
 renderer/rendering_method="mobile"
-renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/size=1024
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1

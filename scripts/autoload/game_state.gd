@@ -27,6 +27,7 @@ var is_game_over: bool = false
 var last_earned_stars: int = 0
 var last_earned_coins: int = 0
 var last_is_first_clear: bool = false
+var last_move_bonus: int = 0
 
 
 func start_level(
@@ -55,6 +56,7 @@ func start_level(
 	last_earned_stars = 0
 	last_earned_coins = 0
 	last_is_first_clear = false
+	last_move_bonus = 0
 
 	level_started.emit(current_level_id, current_level_name)
 	score_changed.emit(score, target_score)
@@ -126,9 +128,9 @@ func force_win(star_tier: int = 3) -> void:
 	var tier: int = clampi(star_tier, 1, 3)
 	var needed: int = target_score
 	if tier == 3:
-		needed = int(ceil(float(target_score) * 1.75))
+		needed = int(ceil(float(target_score) * 1.42))
 	elif tier == 2:
-		needed = int(ceil(float(target_score) * 1.35))
+		needed = int(ceil(float(target_score) * 1.20))
 	score = maxi(score, needed)
 	blockers_remaining = 0
 	blockers_changed.emit(0)
@@ -147,6 +149,11 @@ func force_lose() -> void:
 	check_end_condition()
 
 
+func is_win_ready() -> bool:
+	var blockers_ok: bool = (not require_clear_blockers) or blockers_remaining <= 0
+	return (not is_game_over) and score >= target_score and blockers_ok
+
+
 func check_end_condition() -> String:
 	var blockers_ok: bool = (not require_clear_blockers) or blockers_remaining <= 0
 	if is_game_over:
@@ -154,6 +161,10 @@ func check_end_condition() -> String:
 
 	if score >= target_score and blockers_ok:
 		is_game_over = true
+		last_move_bonus = maxi(moves_left, 0) * 220
+		if last_move_bonus > 0:
+			score += last_move_bonus
+			score_changed.emit(score, target_score)
 		var prev_stars: int = ProgressManager.get_stars(current_level_id)
 		var is_first_clear: bool = prev_stars == 0
 		last_earned_stars = ProgressManager.record_level_win(current_level_id, score, target_score)

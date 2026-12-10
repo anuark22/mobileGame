@@ -41,6 +41,33 @@ const BOOSTER_CATALOG: Array[Dictionary] = [
 		"icon": "res://assets/ui/icon_color_blast.svg",
 		"target_required": true,
 	},
+	{
+		"id": "spawn_striped",
+		"name": "Caramelo Rayado",
+		"desc": "Convierte un caramelo en ficha rayada de fila o columna.",
+		"cost": 75,
+		"icon": "res://assets/ui/icon_special_striped.svg",
+		"target_required": true,
+		"dock_only_when_owned": true,
+	},
+	{
+		"id": "spawn_wrapped",
+		"name": "Caramelo Bomba 3x3",
+		"desc": "Convierte un caramelo en bomba explosiva 3x3.",
+		"cost": 95,
+		"icon": "res://assets/ui/icon_special_wrapped.svg",
+		"target_required": true,
+		"dock_only_when_owned": true,
+	},
+	{
+		"id": "spawn_color_bomb",
+		"name": "Esfera Arcoíris",
+		"desc": "Convierte cualquier casilla en Esfera Arcoíris combinable.",
+		"cost": 140,
+		"icon": "res://assets/ui/icon_special_rainbow.svg",
+		"target_required": true,
+		"dock_only_when_owned": true,
+	},
 ]
 
 const REAL_MONEY_PACKS_PREVIEW: Array[Dictionary] = [
@@ -55,6 +82,9 @@ var boosters: Dictionary = {
 	"shuffle": 2,
 	"extra_moves": 1,
 	"color_blast": 1,
+	"spawn_striped": 0,
+	"spawn_wrapped": 0,
+	"spawn_color_bomb": 0,
 }
 
 
@@ -69,6 +99,9 @@ func load_economy() -> void:
 		"shuffle": 2,
 		"extra_moves": 1,
 		"color_blast": 1,
+		"spawn_striped": 0,
+		"spawn_wrapped": 0,
+		"spawn_color_bomb": 0,
 	}
 
 	if not FileAccess.file_exists(ECONOMY_PATH):
@@ -104,6 +137,9 @@ func reset_economy() -> void:
 		"shuffle": 2,
 		"extra_moves": 1,
 		"color_blast": 1,
+		"spawn_striped": 0,
+		"spawn_wrapped": 0,
+		"spawn_color_bomb": 0,
 	}
 	save_economy()
 	coins_changed.emit(candy_coins)

@@ -40,6 +40,14 @@ func _run_all_tests() -> void:
 	_test_fantasy_hud_assets_and_styleboxes()
 	_test_candy_font_theme_and_frame_clearances()
 	_test_audio_manager_safe_wav_buffers_and_looping()
+	_test_special_creation_and_gravity()
+	_test_special_combos_chain_detonation_and_blockers()
+	_test_initial_specials_levels_and_18_candy_models()
+	_test_special_shop_dynamic_dock_and_discovery_persistence()
+	_test_special_sfx_clips_and_guards()
+	_test_single_special_swaps_three_star_bonus_and_shatter_pack()
+	_test_square_2x2_match_and_gravity_special_collision()
+	_test_victory_specials_finder_and_blast_color_metadata()
 
 
 func _assert(condition: bool, name: String, detail: String = "") -> void:
@@ -51,6 +59,16 @@ func _assert(condition: bool, name: String, detail: String = "") -> void:
 		printerr("[FAIL] %s%s" % [name, (": " + detail) if detail != "" else ""])
 
 
+func _first_mesh_instance(node: Node) -> MeshInstance3D:
+	if node is MeshInstance3D:
+		return node as MeshInstance3D
+	for child: Node in node.get_children():
+		var found: MeshInstance3D = _first_mesh_instance(child)
+		if found != null:
+			return found
+	return null
+
+
 func _make_custom_board(layout: Array, piece_types: int = 5) -> BoardModel:
 	var model: BoardModel = BoardModelScript.new()
 	model.rows = layout.size()
@@ -58,15 +76,19 @@ func _make_custom_board(layout: Array, piece_types: int = 5) -> BoardModel:
 	model.piece_types = piece_types
 	model.grid.clear()
 	model.blockers.clear()
+	model.specials.clear()
 	for r: int in range(model.rows):
 		var row_arr: Array[int] = []
 		var blocker_arr: Array[int] = []
+		var sp_arr: Array[int] = []
 		var src: Array = layout[r]
 		for c: int in range(model.cols):
 			row_arr.append(int(src[c]))
 			blocker_arr.append(0)
+			sp_arr.append(BoardModelScript.SpecialType.NONE)
 		model.grid.append(row_arr)
 		model.blockers.append(blocker_arr)
+		model.specials.append(sp_arr)
 	return model
 
 
@@ -238,8 +260,8 @@ func _test_candy_mesh_factory_builds_18_themed_models() -> void:
 			if node_a == null or node_b == null or node_a.get_child_count() == 0:
 				all_built = false
 			else:
-				var mi_a: MeshInstance3D = node_a.get_child(0) as MeshInstance3D
-				var mi_b: MeshInstance3D = node_b.get_child(0) as MeshInstance3D
+				var mi_a: MeshInstance3D = _first_mesh_instance(node_a)
+				var mi_b: MeshInstance3D = _first_mesh_instance(node_b)
 				if mi_a == null or mi_b == null or mi_a.material_override != mi_b.material_override:
 					shared_mat_ok = false
 			if node_a != null:
@@ -833,4 +855,510 @@ func _test_audio_manager_safe_wav_buffers_and_looping() -> void:
 	_assert(
 		pack_ok and bgm_ok,
 		"21. AudioManager uses LOOP_DISABLED with 64-frame silent guards on all synthesized BGM/WAV clips"
+	)
+
+
+func _test_special_creation_and_gravity() -> void:
+	# 1) Horizontal 4-match -> STRIPED_H at swap_b
+	var model: BoardModel = _make_custom_board([
+		[1, 2, 3, 4, 2],
+		[0, 1, 0, 0, 3],
+		[3, 0, 4, 1, 2],
+		[4, 3, 2, 4, 1],
+		[2, 4, 1, 3, 4],
+	], 5)
+	var h4_res: Dictionary = model.try_swap(Vector2i(1, 2), Vector2i(1, 1))
+	var h4_groups: Array[Dictionary] = h4_res.get("groups", []) as Array[Dictionary]
+	var h4_forges: Array[Dictionary] = model.plan_match_forges(h4_groups, Vector2i(1, 2), Vector2i(1, 1))
+	var h4_ok: bool = (
+		bool(h4_res.get("valid", false))
+		and h4_forges.size() == 1
+		and int(h4_forges[0]["special_type"]) == BoardModelScript.SpecialType.STRIPED_H
+		and h4_forges[0]["pos"] == Vector2i(1, 1)
+	)
+
+	# 2) L/T 5-cell match -> WRAPPED
+	var lt_model: BoardModel = _make_custom_board([
+		[1, 0, 2, 3, 4],
+		[2, 0, 4, 1, 3],
+		[0, 1, 0, 0, 2],
+		[4, 2, 3, 1, 4],
+		[3, 4, 1, 2, 3],
+	], 5)
+	var lt_res: Dictionary = lt_model.try_swap(Vector2i(1, 2), Vector2i(0, 2)) # swaps 0 into (1,2)? wait swap(1,2) has 1, (0,2) has 0 -> swaps 0->(1,2), 1->(0,2)
+	var lt_groups: Array[Dictionary] = lt_res.get("groups", []) as Array[Dictionary]
+	var lt_forges: Array[Dictionary] = lt_model.plan_match_forges(lt_groups, Vector2i(0, 2), Vector2i(1, 2))
+	var lt_ok: bool = (
+		bool(lt_res.get("valid", false))
+		and lt_forges.size() == 1
+		and int(lt_forges[0]["special_type"]) == BoardModelScript.SpecialType.WRAPPED
+	)
+
+	# 3) 5-in-a-row -> COLOR_BOMB + COLOR_BOMB_PIECE
+	var c5_model: BoardModel = _make_custom_board([
+		[1, 2, 3, 4, 2],
+		[0, 0, 1, 0, 0],
+		[2, 3, 0, 4, 1],
+		[4, 1, 2, 3, 4],
+		[3, 4, 1, 2, 3],
+	], 5)
+	var c5_res: Dictionary = c5_model.try_swap(Vector2i(2, 2), Vector2i(2, 1))
+	var c5_groups: Array[Dictionary] = c5_res.get("groups", []) as Array[Dictionary]
+	var c5_forges: Array[Dictionary] = c5_model.plan_match_forges(c5_groups, Vector2i(2, 2), Vector2i(2, 1))
+	var c5_ok: bool = (
+		bool(c5_res.get("valid", false))
+		and c5_forges.size() == 1
+		and int(c5_forges[0]["special_type"]) == BoardModelScript.SpecialType.COLOR_BOMB
+		and int(c5_forges[0]["piece_type"]) == BoardModelScript.COLOR_BOMB_PIECE
+	)
+
+	# 4) Gravity preserves SpecialType on falling piece
+	c5_model.set_special(Vector2i(0, 0), BoardModelScript.SpecialType.WRAPPED)
+	c5_model.clear_cells([Vector2i(0, 2)])
+	var grav: Array[Dictionary] = c5_model.apply_gravity()
+	var grav_ok: bool = (
+		c5_model.get_special(Vector2i(0, 1)) == BoardModelScript.SpecialType.WRAPPED
+		and c5_model.get_special(Vector2i(0, 0)) == BoardModelScript.SpecialType.NONE
+		and grav.size() >= 2
+	)
+
+	_assert(
+		h4_ok and lt_ok and c5_ok and grav_ok,
+		"22. 4/L-T/5 matches forge STRIPED/WRAPPED/COLOR_BOMB and gravity preserves special flags",
+		"h4=%s lt=%s c5=%s grav=%s" % [str(h4_ok), str(lt_ok), str(c5_ok), str(grav_ok)]
+	)
+
+
+func _test_special_combos_chain_detonation_and_blockers() -> void:
+	# Chain detonation: STRIPED_H at (0,1) clears row 1 -> hits WRAPPED at (2,1) -> 3x3 blast hits blocker at (3,2)
+	var model: BoardModel = _make_custom_board([
+		[0, 1, 2, 3, 4],
+		[1, 2, 0, 4, 2],
+		[3, 4, 1, 2, 0],
+		[2, 0, 3, 1, 4],
+		[4, 3, 2, 0, 1],
+	], 5)
+	model.set_special(Vector2i(0, 1), BoardModelScript.SpecialType.STRIPED_H)
+	model.set_special(Vector2i(2, 1), BoardModelScript.SpecialType.WRAPPED)
+	model.set_blocker(Vector2i(3, 2), 2)
+
+	var wave: Dictionary = model.collect_blast_wave([Vector2i(0, 1)])
+	var clr: Array[Vector2i] = wave.get("clear_cells", []) as Array[Vector2i]
+	var blk_hits: Array[Vector2i] = wave.get("direct_blocker_hits", []) as Array[Vector2i]
+	var dmg_evs: Array[Dictionary] = model.damage_blockers_direct(blk_hits, 1)
+	var chain_ok: bool = (
+		Vector2i(4, 1) in clr
+		and Vector2i(1, 0) in clr
+		and Vector2i(1, 2) in clr
+		and Vector2i(3, 2) in blk_hits
+		and dmg_evs.size() == 1
+		and model.get_blocker(Vector2i(3, 2)) == 1
+	)
+
+	# All 6 special+special combos + color_single via collect_blast_wave / try_swap
+	var combos_ok: bool = true
+	for ctype: String in [
+		"double_striped",
+		"double_wrapped",
+		"striped_wrapped",
+		"color_striped",
+		"color_wrapped",
+		"double_color_bomb",
+	]:
+		var cm: BoardModel = _make_custom_board([
+			[0, 1, 2, 0, 4],
+			[1, 0, 1, 2, 3],
+			[2, 3, 0, 1, 4],
+			[4, 2, 3, 0, 1],
+			[1, 4, 2, 3, 0],
+		], 5)
+		cm.set_blocker(Vector2i(4, 4), 1)
+		var info: Dictionary = {
+			"type": ctype,
+			"a": Vector2i(1, 1),
+			"b": Vector2i(2, 1),
+			"origin": Vector2i(2, 1),
+			"color_type": 0,
+		}
+		var cw: Dictionary = cm.collect_blast_wave([], info)
+		var c_clr: Array[Vector2i] = cw.get("clear_cells", []) as Array[Vector2i]
+		var c_evs: Array[Dictionary] = cw.get("blast_events", []) as Array[Dictionary]
+		if c_clr.is_empty() or c_evs.is_empty():
+			combos_ok = false
+			break
+		if ctype in ["color_striped", "color_wrapped"] and (cw.get("transformed_cells", []) as Array).is_empty():
+			combos_ok = false
+			break
+		if ctype == "double_color_bomb" and (c_clr.size() < 20 or not (Vector2i(4, 4) in (cw.get("direct_blocker_hits", []) as Array[Vector2i]))):
+			combos_ok = false
+			break
+
+	# try_swap with Color Bomb + normal piece -> color_single combo
+	var cb_model: BoardModel = _make_custom_board([
+		[0, 1, 2, 3, 4],
+		[2, 0, 1, 4, 2],
+		[3, 4, 0, 1, 3],
+		[1, 2, 3, 0, 4],
+		[4, 3, 2, 1, 0],
+	], 5)
+	cb_model.set_cell(Vector2i(1, 1), BoardModelScript.COLOR_BOMB_PIECE)
+	cb_model.set_special(Vector2i(1, 1), BoardModelScript.SpecialType.COLOR_BOMB)
+	var cb_swap: Dictionary = cb_model.try_swap(Vector2i(1, 1), Vector2i(2, 1)) # target color 1
+	var cb_ok: bool = (
+		bool(cb_swap.get("valid", false))
+		and str(cb_swap.get("combo_type", "")) == "color_single"
+	)
+
+	_assert(
+		chain_ok and combos_ok and cb_ok,
+		"23. Special chain detonations, all 6 special+special combos, Color Bomb swap, and direct blocker hits work",
+		"chain=%s combos=%s cb=%s" % [str(chain_ok), str(combos_ok), str(cb_ok)]
+	)
+
+
+func _test_initial_specials_levels_and_18_candy_models() -> void:
+	var catalog: WorldCatalog = WorldCatalogScript.new()
+	catalog.load_all()
+	var model: BoardModel = BoardModelScript.new()
+
+	var levels_with_specials: int = 0
+	var levels_ok: bool = true
+	for lv_id: int in range(1, 31):
+		var lv: Dictionary = catalog.get_level_by_id(lv_id)
+		var init_sp: Array = lv.get("initial_specials", [])
+		if not init_sp.is_empty():
+			levels_with_specials += 1
+		model.initialize(
+			int(lv.get("rows", 8)),
+			int(lv.get("cols", 8)),
+			int(lv.get("piece_types", 5)),
+			lv.get("blocked_cells", []),
+			2000 + lv_id,
+			lv.get("blocker_cells", []),
+			init_sp
+		)
+		for sp_entry in init_sp:
+			var pos := Vector2i(-1, -1)
+			var expected_sp: int = BoardModelScript.SpecialType.NONE
+			if sp_entry is Array and (sp_entry as Array).size() >= 3:
+				var arr: Array = sp_entry as Array
+				pos = Vector2i(int(arr[0]), int(arr[1]))
+				expected_sp = BoardModelScript.special_from_name(str(arr[2]))
+			elif sp_entry is Dictionary:
+				var d: Dictionary = sp_entry as Dictionary
+				pos = Vector2i(int(d.get("col", -1)), int(d.get("row", -1)))
+				expected_sp = BoardModelScript.special_from_name(str(d.get("type", "")))
+			else:
+				levels_ok = false
+				break
+			if expected_sp == BoardModelScript.SpecialType.NONE or model.get_special(pos) != expected_sp:
+				levels_ok = false
+				break
+
+	var shader_res: Shader = load("res://assets/shaders/candy_fantasy.gdshader") as Shader
+	var shader_ok: bool = shader_res != null and shader_res.code.contains("sparkle_strength")
+
+	var factory = CandyMeshFactoryScript.new()
+	var models_ok: bool = true
+	for theme_id: String in ["fruits", "choco_soda", "cotton_clouds"]:
+		for pt: int in range(6):
+			var node: Node3D = factory.build_candy_visual(theme_id, pt)
+			if node == null or node.get_child_count() == 0:
+				models_ok = false
+			if node != null:
+				node.free()
+			var sp_h: Node3D = factory.build_striped_candy_visual(theme_id, pt, true)
+			var sp_w: Node3D = factory.build_wrapped_candy_visual(theme_id, pt)
+			if sp_h == null or sp_h.get_child_count() == 0 or sp_w == null or sp_w.get_child_count() == 0:
+				models_ok = false
+			if sp_h != null:
+				sp_h.free()
+			if sp_w != null:
+				sp_w.free()
+	var cb_node: Node3D = factory.build_color_bomb_visual()
+	if cb_node == null or cb_node.get_child_count() == 0:
+		models_ok = false
+	if cb_node != null:
+		cb_node.free()
+	for sp_t: int in [
+		BoardModelScript.SpecialType.STRIPED_H,
+		BoardModelScript.SpecialType.STRIPED_V,
+		BoardModelScript.SpecialType.WRAPPED,
+	]:
+		var ov: Node3D = factory.build_special_overlay(sp_t)
+		if ov == null or ov.get_child_count() == 0:
+			models_ok = false
+		if ov != null:
+			ov.free()
+
+	_assert(
+		levels_with_specials >= 12 and levels_ok and shader_ok and models_ok,
+		"24. Pre-placed initial_specials levels, candy_fantasy.gdshader, 18 CandyMeshFactory models & special overlays are valid",
+		"sp_levels=%d ok=%s shader=%s models=%s" % [levels_with_specials, str(levels_ok), str(shader_ok), str(models_ok)]
+	)
+
+
+func _test_special_shop_dynamic_dock_and_discovery_persistence() -> void:
+	# Economy special items
+	var econ_path: String = "user://economy.json"
+	var had_econ: bool = FileAccess.file_exists(econ_path)
+	var prior_econ: String = FileAccess.get_file_as_string(econ_path) if had_econ else ""
+
+	var econ_script: GDScript = load("res://scripts/autoload/economy_manager.gd") as GDScript
+	var econ: Node = econ_script.new()
+	econ.call("reset_economy")
+	econ.set("candy_coins", 500)
+	var init_zero_ok: bool = (
+		int(econ.call("get_booster_count", "spawn_striped")) == 0
+		and int(econ.call("get_booster_count", "spawn_wrapped")) == 0
+		and int(econ.call("get_booster_count", "spawn_color_bomb")) == 0
+	)
+	var buy_sp_ok: bool = (
+		bool(econ.call("buy_booster", "spawn_striped"))
+		and bool(econ.call("buy_booster", "spawn_wrapped"))
+		and bool(econ.call("buy_booster", "spawn_color_bomb"))
+		and int(econ.call("get_booster_count", "spawn_striped")) == 1
+		and int(econ.call("get_booster_count", "spawn_wrapped")) == 1
+		and int(econ.call("get_booster_count", "spawn_color_bomb")) == 1
+		and int(econ.call("get_coins")) == (500 - 75 - 95 - 140)
+	)
+	econ.free()
+
+	if had_econ:
+		var fe: FileAccess = FileAccess.open(econ_path, FileAccess.WRITE)
+		if fe != null:
+			fe.store_string(prior_econ)
+	elif FileAccess.file_exists(econ_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(econ_path))
+
+	# ResponsiveLayout for 5..8 dock buttons (5-slot carousel keeps fixed icon sizes!)
+	var dock_fit_ok: bool = true
+	for vp: Vector2 in [Vector2(1080, 1920), Vector2(1440, 3120), Vector2(2048, 1536)]:
+		var m5: Dictionary = ResponsiveLayout.compute(vp, 5)
+		var m8: Dictionary = ResponsiveLayout.compute(vp, 8)
+		var slot_w: float = 5.0 * float(m8["dock_btn_w"]) + 40.0 + (124.0 if bool(m8["dock_has_scroll"]) else 0.0)
+		if bool(m5["dock_has_scroll"]) or not bool(m8["dock_has_scroll"]):
+			dock_fit_ok = false
+		if float(m8["dock_icon_sz"]) < 52.0 or slot_w > float(m8["hud_bar_width"]) - 100.0:
+			dock_fit_ok = false
+
+	# ProgressManager.seen_specials persistence
+	var prog_path: String = "user://progress.json"
+	var had_prog: bool = FileAccess.file_exists(prog_path)
+	var prior_prog: String = FileAccess.get_file_as_string(prog_path) if had_prog else ""
+
+	var prog_script: GDScript = load("res://scripts/autoload/progress_manager.gd") as GDScript
+	var prog: Node = prog_script.new()
+	prog.call("reset_progress")
+	var unseen_ok: bool = not bool(prog.call("has_seen_special", "striped"))
+	prog.call("mark_special_seen", "striped")
+	prog.call("mark_special_seen", "color_bomb")
+	var prog2: Node = prog_script.new()
+	prog2.call("load_progress")
+	var seen_ok: bool = (
+		bool(prog2.call("has_seen_special", "striped"))
+		and bool(prog2.call("has_seen_special", "color_bomb"))
+		and not bool(prog2.call("has_seen_special", "wrapped"))
+	)
+	prog.free()
+	prog2.free()
+
+	if had_prog:
+		var fp: FileAccess = FileAccess.open(prog_path, FileAccess.WRITE)
+		if fp != null:
+			fp.store_string(prior_prog)
+	elif FileAccess.file_exists(prog_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(prog_path))
+
+	var svgs_ok: bool = (
+		FileAccess.file_exists("res://assets/ui/icon_special_striped.svg")
+		and FileAccess.file_exists("res://assets/ui/icon_special_wrapped.svg")
+		and FileAccess.file_exists("res://assets/ui/icon_special_rainbow.svg")
+	)
+
+	_assert(
+		init_zero_ok and buy_sp_ok and dock_fit_ok and unseen_ok and seen_ok and svgs_ok,
+		"25. Special shop purchases, 5-8 responsive dock fit, special icons, and seen_specials persistence work"
+	)
+
+
+func _test_special_sfx_clips_and_guards() -> void:
+	var am_script: GDScript = load("res://scripts/autoload/audio_manager.gd") as GDScript
+	if am_script == null:
+		_assert(false, "26. AudioManager script failed to load")
+		return
+
+	var am: Node = am_script.new()
+	am.call("_generate_sfx_clips")
+	var clips: Dictionary = am.get("_sfx_clips") as Dictionary
+	var expected_keys: Array[String] = ["special_spawn", "striped_blast", "wrapped_boom", "color_zap", "mega_combo"]
+	var all_ok: bool = true
+	for key: String in expected_keys:
+		if not clips.has(key):
+			all_ok = false
+			break
+		var wav: AudioStreamWAV = clips[key] as AudioStreamWAV
+		if wav == null or wav.loop_mode != AudioStreamWAV.LOOP_DISABLED or wav.loop_end != 0 or wav.data.size() <= 2048:
+			all_ok = false
+			break
+		var total_frames: int = wav.data.size() / 2
+		for g: int in range(maxi(0, total_frames - 64), total_frames):
+			if wav.data.decode_s16(g * 2) != 0:
+				all_ok = false
+				break
+		if not all_ok:
+			break
+	am.free()
+
+	_assert(
+		all_ok,
+		"26. All 5 special detonation/spawn SFX clips generate with LOOP_DISABLED and 64-frame silent guards"
+	)
+
+
+func _test_single_special_swaps_three_star_bonus_and_shatter_pack() -> void:
+	# 1) Striped H + Normal candy swap triggers single_special & blasts row 2
+	var m_str: BoardModel = _make_custom_board([
+		[0, 1, 2, 3, 4],
+		[1, 2, 0, 4, 2],
+		[3, 4, 1, 2, 0],
+		[2, 0, 3, 1, 4],
+		[4, 3, 2, 0, 1],
+	], 5)
+	m_str.set_special(Vector2i(1, 1), BoardModelScript.SpecialType.STRIPED_H)
+	var swap_str: Dictionary = m_str.try_swap(Vector2i(1, 1), Vector2i(1, 2))
+	var wave_str: Dictionary = m_str.collect_blast_wave([], swap_str.get("combo_info", {}) as Dictionary)
+	var clr_str: Array[Vector2i] = wave_str.get("clear_cells", []) as Array[Vector2i]
+	var striped_single_ok: bool = (
+		bool(swap_str.get("valid", false))
+		and str(swap_str.get("combo_type", "")) == "single_special"
+		and Vector2i(0, 2) in clr_str
+		and Vector2i(4, 2) in clr_str
+	)
+
+	# 2) Wrapped + Normal candy swap triggers single_special & blasts 3x3 around destination
+	var m_wrp: BoardModel = _make_custom_board([
+		[0, 1, 2, 3, 4],
+		[1, 2, 0, 4, 2],
+		[3, 4, 1, 2, 0],
+		[2, 0, 3, 1, 4],
+		[4, 3, 2, 0, 1],
+	], 5)
+	m_wrp.set_special(Vector2i(2, 2), BoardModelScript.SpecialType.WRAPPED)
+	var swap_wrp: Dictionary = m_wrp.try_swap(Vector2i(2, 2), Vector2i(3, 2))
+	var wave_wrp: Dictionary = m_wrp.collect_blast_wave([], swap_wrp.get("combo_info", {}) as Dictionary)
+	var clr_wrp: Array[Vector2i] = wave_wrp.get("clear_cells", []) as Array[Vector2i]
+	var wrapped_single_ok: bool = (
+		bool(swap_wrp.get("valid", false))
+		and str(swap_wrp.get("combo_type", "")) == "single_special"
+		and Vector2i(2, 1) in clr_wrp
+		and Vector2i(4, 3) in clr_wrp
+	)
+
+	# 3) 3-star threshold at 1.42x target & 2-star at 1.20x
+	var prog_path: String = "user://progress.json"
+	var had_prog: bool = FileAccess.file_exists(prog_path)
+	var prior_prog: String = FileAccess.get_file_as_string(prog_path) if had_prog else ""
+	var prog_script: GDScript = load("res://scripts/autoload/progress_manager.gd") as GDScript
+	var prog: Node = prog_script.new()
+	prog.call("reset_progress")
+	var s2: int = int(prog.call("record_level_win", 1, 3400, 2800)) # 1.21x -> 2 stars
+	var s3: int = int(prog.call("record_level_win", 2, 4450, 3100)) # 1.43x -> 3 stars
+	prog.free()
+	if had_prog:
+		var fp: FileAccess = FileAccess.open(prog_path, FileAccess.WRITE)
+		if fp != null:
+			fp.store_string(prior_prog)
+	elif FileAccess.file_exists(prog_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(prog_path))
+	var stars_ok: bool = (s2 == 2 and s3 == 3)
+
+	# 4) Shatter pack & palette color across all themes
+	var factory = CandyMeshFactoryScript.new()
+	var shatter_ok: bool = true
+	for tid: String in ["fruits", "choco_soda", "cotton_clouds"]:
+		var pk: Dictionary = factory.get_candy_shatter_pack(tid, 0)
+		if pk.get("chunk") == null or pk.get("spark") == null or pk.get("mat") == null or pk.get("spark_mat") == null:
+			shatter_ok = false
+			break
+	factory.clear_cache()
+
+	_assert(
+		striped_single_ok and wrapped_single_ok and stars_ok and shatter_ok,
+		"27. Special+Normal swaps activate specials, 1.42x awards 3 stars, and candy shatter packs build cleanly",
+		"str=%s wrp=%s stars=%s (%d,%d) shatter=%s" % [str(striped_single_ok), str(wrapped_single_ok), str(stars_ok), s2, s3, str(shatter_ok)]
+	)
+
+
+func _test_square_2x2_match_and_gravity_special_collision() -> void:
+	# 1) Swapping creates a 2x2 square -> SQUARE_2X2 -> forges WRAPPED
+	var m_sq: BoardModel = _make_custom_board([
+		[0, 0, 2, 3, 4],
+		[0, 1, 0, 4, 2],
+		[3, 4, 1, 2, 0],
+		[2, 3, 4, 1, 3],
+		[4, 2, 3, 0, 1],
+	], 5)
+	var sq_swap: Dictionary = m_sq.try_swap(Vector2i(1, 1), Vector2i(2, 1)) # swaps 0 into (1,1) -> 2x2 of 0s at (0..1, 0..1)
+	var sq_groups: Array[Dictionary] = sq_swap.get("groups", []) as Array[Dictionary]
+	var sq_forges: Array[Dictionary] = m_sq.plan_match_forges(sq_groups, Vector2i(1, 1), Vector2i(2, 1))
+	var sq_ok: bool = (
+		bool(sq_swap.get("valid", false))
+		and sq_groups.size() == 1
+		and str(sq_groups[0].get("shape", "")) == "SQUARE_2X2"
+		and sq_forges.size() == 1
+		and int(sq_forges[0].get("special_type", 0)) == BoardModelScript.SpecialType.WRAPPED
+	)
+
+	# 2) Gravity causes STRIPED_H to fall atop WRAPPED -> triggers striped_wrapped combo!
+	var m_grav: BoardModel = _make_custom_board([
+		[0, 1, 2, 3, 4],
+		[1, 2, 3, 4, 0],
+		[2, 3, 4, 0, 1],
+		[3, 4, 0, 1, 2],
+		[4, 0, 1, 2, 3],
+	], 5)
+	m_grav.set_special(Vector2i(2, 0), BoardModelScript.SpecialType.STRIPED_H)
+	m_grav.set_special(Vector2i(2, 2), BoardModelScript.SpecialType.WRAPPED)
+	m_grav.clear_cells([Vector2i(2, 1)])
+	var moves: Array[Dictionary] = m_grav.apply_gravity()
+	var dests: Array[Vector2i] = []
+	for mv: Dictionary in moves:
+		dests.append(mv["to"] as Vector2i)
+	var grav_combo: Dictionary = m_grav.find_gravity_special_collision(dests)
+	var grav_ok: bool = (
+		not grav_combo.is_empty()
+		and str(grav_combo.get("type", "")) == "striped_wrapped"
+	)
+
+	_assert(
+		sq_ok and grav_ok,
+		"28. Non-linear 2x2 square matches forge WRAPPED and gravity special collisions trigger combined activation",
+		"sq=%s grav=%s" % [str(sq_ok), str(grav_ok)]
+	)
+
+
+func _test_victory_specials_finder_and_blast_color_metadata() -> void:
+	var model: BoardModel = _make_custom_board([
+		[0, 1, 2, 3, 4],
+		[1, 2, 3, 4, 0],
+		[2, 3, 4, 0, 1],
+		[3, 4, 0, 1, 2],
+		[4, 0, 1, 2, 3],
+	], 5)
+	model.set_special(Vector2i(1, 1), BoardModelScript.SpecialType.STRIPED_H)
+	model.set_special(Vector2i(3, 3), BoardModelScript.SpecialType.WRAPPED)
+	var rem: Array[Vector2i] = model.find_remaining_specials()
+	var wave: Dictionary = model.collect_blast_wave([Vector2i(1, 1)])
+	var evs: Array[Dictionary] = wave.get("blast_events", []) as Array[Dictionary]
+	var meta_ok: bool = (
+		rem.size() == 2
+		and Vector2i(1, 1) in rem
+		and Vector2i(3, 3) in rem
+		and evs.size() == 1
+		and int(evs[0].get("piece_type", -1)) == 2
+	)
+	_assert(
+		meta_ok,
+		"29. Remaining specials finder and candy-colored blast event piece_type metadata work"
 	)

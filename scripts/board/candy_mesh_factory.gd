@@ -12,6 +12,9 @@ var _ring_mesh: TorusMesh
 var _ring_mat: StandardMaterial3D
 var _hint_mesh: TorusMesh
 var _hint_mat: StandardMaterial3D
+var _vfx_beam_mesh: CylinderMesh
+var _vfx_sphere_mesh: SphereMesh
+var _vfx_ring_mesh: TorusMesh
 
 
 func clear_cache() -> void:
@@ -23,6 +26,9 @@ func clear_cache() -> void:
 	_ring_mat = null
 	_hint_mesh = null
 	_hint_mat = null
+	_vfx_beam_mesh = null
+	_vfx_sphere_mesh = null
+	_vfx_ring_mesh = null
 
 
 ## Builds a composite 3D candy or candy-slime miniature for (theme_id, piece_type).
@@ -39,6 +45,304 @@ func build_candy_visual(theme_id: String, piece_type: int) -> Node3D:
 			_build_fruit(root, idx)
 
 	return root
+
+
+## Builds the rainbow truffle Color Bomb visual (piece_type 99).
+func build_color_bomb_visual() -> Node3D:
+	var root := Node3D.new()
+	var core_mat: Material = _get_candy_mat(
+		"sp_cb_core",
+		Color(0.28, 0.14, 0.10),
+		Color(0.11, 0.05, 0.04),
+		Color(0.98, 0.80, 0.44),
+		0.20,
+		0.12,
+		0.55,
+		0.45,
+		0.0,
+		Color.WHITE,
+		0.14
+	)
+	_add_mesh(root, _get_sphere("cb_core_m", 0.34, 0.66), core_mat, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, true)
+
+	var gem_colors: Array[Color] = [
+		Color(1.0, 0.22, 0.34),
+		Color(1.0, 0.85, 0.18),
+		Color(0.24, 0.94, 0.44),
+		Color(0.22, 0.72, 1.0),
+		Color(0.78, 0.34, 1.0),
+		Color(1.0, 0.56, 0.16),
+	]
+	var gem_mesh: SphereMesh = _get_sphere("cb_gem_m", 0.075, 0.14)
+	var golden_ratio: float = (1.0 + sqrt(5.0)) * 0.5
+	var n_gems: int = 20
+	for i: int in range(n_gems):
+		var t: float = (float(i) + 0.5) / float(n_gems)
+		var phi: float = acos(clampf(1.0 - 2.0 * t, -1.0, 1.0))
+		var theta: float = TAU * float(i) / golden_ratio
+		var pos := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta)) * 0.345
+		var gc: Color = gem_colors[i % gem_colors.size()]
+		var gm: StandardMaterial3D = _get_mat("cb_gem_mat_%d" % (i % gem_colors.size()), gc, 0.12, 0.15)
+		_add_mesh(root, gem_mesh, gm, pos)
+
+	var pearl_mat: StandardMaterial3D = _get_mat("cb_pearl_rim", Color(0.95, 0.94, 0.98), 0.16, 0.55)
+	_add_mesh(root, _get_torus("cb_halo_sleek", 0.375, 0.405), pearl_mat, Vector3.ZERO, Vector3.ONE, Vector3(68.0, 22.0, 0.0))
+	return root
+
+
+## Builds a unique 3D Peppermint/Rocket Striped candy sculpted in the piece's own vibrant color (zero yellow glow).
+func build_striped_candy_visual(theme_id: String, piece_type: int, is_horizontal: bool) -> Node3D:
+	var root := Node3D.new()
+	var base_col: Color = get_candy_palette_color(theme_id, piece_type)
+	var body_mat: Material = _get_candy_mat(
+		"sp_str_%s_%d" % [theme_id, piece_type],
+		base_col.lightened(0.06),
+		base_col.darkened(0.24),
+		Color(0.98, 0.98, 1.0),
+		0.14,
+		0.08,
+		0.40,
+		0.55,
+		1.0,
+		Color(0.98, 0.99, 1.0),
+		0.32
+	)
+	var stripe_mat: StandardMaterial3D = _get_mat("sp_str_white", Color(0.98, 0.98, 1.0), 0.14, 0.08)
+	var cap_mat: StandardMaterial3D = _get_mat("sp_str_cap", base_col.darkened(0.18), 0.22, 0.35)
+
+	var body := Node3D.new()
+	if is_horizontal:
+		body.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	root.add_child(body)
+
+	# Ribbed rocket-capsule core
+	_add_mesh(body, _get_cylinder("sp_str_core", 0.27, 0.27, 0.50, 20), body_mat, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, true)
+	for off: float in [-0.14, 0.0, 0.14]:
+		_add_mesh(body, _get_torus("sp_str_ring", 0.235, 0.298), stripe_mat, Vector3(0.0, off, 0.0), Vector3.ONE, Vector3.ZERO)
+
+	# Sculpted directional rocket cones at both ends
+	var cone_m: CylinderMesh = _get_cylinder("sp_str_cone", 0.0, 0.275, 0.20, 16)
+	_add_mesh(body, cone_m, cap_mat, Vector3(0.0, 0.34, 0.0), Vector3.ONE, Vector3.ZERO, true)
+	_add_mesh(body, cone_m, cap_mat, Vector3(0.0, -0.34, 0.0), Vector3.ONE, Vector3(180.0, 0.0, 0.0), true)
+
+	# Crisp directional chevron fins
+	var fin_m: CylinderMesh = _get_cylinder("sp_str_fin", 0.0, 0.095, 0.15, 10)
+	_add_mesh(body, fin_m, stripe_mat, Vector3(0.0, 0.45, 0.05), Vector3.ONE, Vector3.ZERO)
+	_add_mesh(body, fin_m, stripe_mat, Vector3(0.0, -0.45, 0.05), Vector3.ONE, Vector3(180.0, 0.0, 0.0))
+	return root
+
+
+## Builds a unique 3D Foil-Wrapped Bonbon Bomb sculpted in the piece's own vibrant color (zero yellow shroud).
+func build_wrapped_candy_visual(theme_id: String, piece_type: int) -> Node3D:
+	var root := Node3D.new()
+	var base_col: Color = get_candy_palette_color(theme_id, piece_type)
+	var body_mat: Material = _get_candy_mat(
+		"sp_wrp_%s_%d" % [theme_id, piece_type],
+		base_col.lightened(0.08),
+		base_col.darkened(0.28),
+		Color(1.0, 0.96, 0.88),
+		0.12,
+		0.22,
+		0.45,
+		0.72,
+		0.0,
+		Color.WHITE,
+		0.10
+	)
+	var ribbon_mat: StandardMaterial3D = _get_mat("sp_wrp_ribbon", Color(0.97, 0.97, 1.0), 0.14, 0.45)
+	var foil_mat: StandardMaterial3D = _get_mat("sp_wrp_foil_%s_%d" % [theme_id, piece_type], base_col.lightened(0.30), 0.16, 0.65)
+
+	var bonbon := Node3D.new()
+	bonbon.rotation_degrees = Vector3(10.0, 0.0, 12.0)
+	root.add_child(bonbon)
+
+	# Sculpted pillow-jewel bomb body
+	_add_mesh(bonbon, _get_sphere("sp_wrp_body", 0.34, 0.56), body_mat, Vector3.ZERO, Vector3(1.06, 0.96, 0.88), Vector3.ZERO, true)
+	# Crisp metallic white criss-cross gift ribbons
+	_add_mesh(bonbon, _get_torus("sp_wrp_rib", 0.305, 0.365), ribbon_mat, Vector3.ZERO, Vector3(1.02, 0.96, 0.92), Vector3(84.0, 0.0, 45.0))
+	_add_mesh(bonbon, _get_torus("sp_wrp_rib", 0.305, 0.365), ribbon_mat, Vector3.ZERO, Vector3(1.02, 0.96, 0.92), Vector3(84.0, 0.0, -45.0))
+	# Sculpted twisted candy foil wings in matching candy metallic hue
+	var wing_m: ArrayMesh = _get_wrap_wing_mesh("sp_wrap_wing_m")
+	_add_mesh(bonbon, wing_m, foil_mat, Vector3(-0.34, 0.0, 0.0), Vector3(0.82, 0.82, 0.82), Vector3(0.0, 0.0, 90.0))
+	_add_mesh(bonbon, wing_m, foil_mat, Vector3(0.34, 0.0, 0.0), Vector3(0.82, 0.82, 0.82), Vector3(0.0, 0.0, -90.0))
+	# Star/fuse crown stud on top
+	_add_mesh(bonbon, _get_star_mesh("sp_wrp_crown", 0.14, 0.065, 0.08), ribbon_mat, Vector3(0.0, 0.29, 0.06), Vector3.ONE, Vector3.ZERO)
+	return root
+
+
+## Builds clean metallic/pearl special trim overlay (kept for backward helper compatibility).
+func build_special_overlay(special_type: int) -> Node3D:
+	var root := Node3D.new()
+	if special_type == 1 or special_type == 2:
+		var is_h: bool = (special_type == 1)
+		var band_mat: StandardMaterial3D = _get_mat("sp_stripe_band_clean", Color(0.96, 0.98, 1.0), 0.16, 0.25)
+		var ring_mesh: TorusMesh = _get_torus("sp_band_ring_v2", 0.345, 0.388)
+		var rot_deg: Vector3 = Vector3(0.0, 0.0, 0.0) if is_h else Vector3(0.0, 0.0, 90.0)
+		for off: float in [-0.14, 0.0, 0.14]:
+			var pos: Vector3 = Vector3(0.0, off, 0.0) if is_h else Vector3(off, 0.0, 0.0)
+			_add_mesh(root, ring_mesh, band_mat, pos, Vector3.ONE, rot_deg)
+	elif special_type == 3:
+		var wire_mat: StandardMaterial3D = _get_mat("sp_wrap_wire_clean", Color(0.96, 0.97, 1.0), 0.16, 0.45)
+		_add_mesh(root, _get_torus("sp_wrap_ring_v2", 0.355, 0.402), wire_mat, Vector3.ZERO, Vector3.ONE, Vector3(82.0, 0.0, 45.0))
+		_add_mesh(root, _get_torus("sp_wrap_ring_v2", 0.355, 0.402), wire_mat, Vector3.ZERO, Vector3.ONE, Vector3(82.0, 0.0, -45.0))
+	return root
+
+
+## Returns shared beam/sphere/ring VFX meshes & emissive materials for explosions & laser waves.
+func get_blast_vfx_pack(color: Color, tag: String) -> Dictionary:
+	if _vfx_beam_mesh == null:
+		_vfx_beam_mesh = CylinderMesh.new()
+		_vfx_beam_mesh.top_radius = 0.14
+		_vfx_beam_mesh.bottom_radius = 0.14
+		_vfx_beam_mesh.height = 1.0
+		_vfx_beam_mesh.radial_segments = 12
+		_vfx_beam_mesh.rings = 1
+	if _vfx_sphere_mesh == null:
+		_vfx_sphere_mesh = SphereMesh.new()
+		_vfx_sphere_mesh.radius = 0.5
+		_vfx_sphere_mesh.height = 1.0
+		_vfx_sphere_mesh.radial_segments = 16
+		_vfx_sphere_mesh.rings = 10
+	if _vfx_ring_mesh == null:
+		_vfx_ring_mesh = TorusMesh.new()
+		_vfx_ring_mesh.inner_radius = 0.44
+		_vfx_ring_mesh.outer_radius = 0.52
+		_vfx_ring_mesh.rings = 24
+		_vfx_ring_mesh.ring_segments = 8
+
+	var key: String = "vfx_blast_" + tag
+	var mat: StandardMaterial3D
+	if _materials.has(key):
+		mat = _materials[key] as StandardMaterial3D
+	else:
+		mat = StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(color.r, color.g, color.b, 0.78)
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = 2.2
+		mat.roughness = 0.12
+		_materials[key] = mat
+
+	var soft_key: String = "vfx_soft_" + tag
+	var soft_mat: StandardMaterial3D
+	if _materials.has(soft_key):
+		soft_mat = _materials[soft_key] as StandardMaterial3D
+	else:
+		soft_mat = StandardMaterial3D.new()
+		soft_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		soft_mat.albedo_color = Color(color.r, color.g, color.b, 0.28)
+		soft_mat.emission_enabled = true
+		soft_mat.emission = color
+		soft_mat.emission_energy_multiplier = 1.25
+		soft_mat.roughness = 0.12
+		_materials[soft_key] = soft_mat
+
+	var core_mat: StandardMaterial3D = _get_emissive_mat("vfx_blast_core_white", Color(1.0, 0.99, 0.94), 2.4)
+	var cryst_key: String = "vfx_crystal_" + tag
+	var crystal_mat: StandardMaterial3D
+	if _materials.has(cryst_key):
+		crystal_mat = _materials[cryst_key] as StandardMaterial3D
+	else:
+		var light_c: Color = color.lightened(0.42)
+		crystal_mat = StandardMaterial3D.new()
+		crystal_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		crystal_mat.albedo_color = Color(light_c.r, light_c.g, light_c.b, 0.62)
+		crystal_mat.metallic = 0.30
+		crystal_mat.roughness = 0.06
+		crystal_mat.emission_enabled = true
+		crystal_mat.emission = light_c
+		crystal_mat.emission_energy_multiplier = 1.85
+		_materials[cryst_key] = crystal_mat
+
+	var spark_mesh: SphereMesh = _get_sphere("vfx_spark_diamond", 0.085, 0.17)
+	spark_mesh.radial_segments = 4
+	spark_mesh.rings = 2
+	var crystal_mesh: SphereMesh = _get_sphere("vfx_crystal_prism", 0.095, 0.34)
+	crystal_mesh.radial_segments = 5
+	crystal_mesh.rings = 1
+	var star_mesh: ArrayMesh = _get_star_mesh("vfx_blast_star", 0.15, 0.068, 0.065)
+
+	return {
+		"beam": _vfx_beam_mesh,
+		"sphere": _vfx_sphere_mesh,
+		"ring": _vfx_ring_mesh,
+		"spark": spark_mesh,
+		"crystal": crystal_mesh,
+		"star": star_mesh,
+		"mat": mat,
+		"soft_mat": soft_mat,
+		"crystal_mat": crystal_mat,
+		"core_mat": core_mat,
+	}
+
+
+## Returns the vibrant signature color for a themed candy type or Color Bomb.
+func get_candy_palette_color(theme_id: String, piece_type: int) -> Color:
+	if piece_type == 99:
+		return Color(1.0, 0.86, 0.34)
+	var idx: int = clampi(piece_type, 0, 5)
+	if theme_id == "choco_soda":
+		var pal_choco: Array[Color] = [
+			Color(0.54, 0.28, 0.14),
+			Color(0.96, 0.24, 0.30),
+			Color(0.32, 0.90, 0.68),
+			Color(0.24, 0.72, 1.0),
+			Color(0.76, 0.38, 0.96),
+			Color(1.0, 0.64, 0.22),
+		]
+		return pal_choco[idx]
+	elif theme_id == "cotton_clouds":
+		var pal_cloud: Array[Color] = [
+			Color(1.0, 0.56, 0.78),
+			Color(0.78, 0.94, 1.0),
+			Color(0.32, 0.90, 0.86),
+			Color(1.0, 0.86, 0.28),
+			Color(0.74, 0.54, 0.98),
+			Color(1.0, 0.70, 0.38),
+		]
+		return pal_cloud[idx]
+	var pal_fruits: Array[Color] = [
+		Color(0.96, 0.22, 0.32),
+		Color(1.0, 0.86, 0.24),
+		Color(0.42, 0.90, 0.36),
+		Color(0.24, 0.60, 0.98),
+		Color(0.74, 0.34, 0.96),
+		Color(1.0, 0.56, 0.16),
+	]
+	return pal_fruits[idx]
+
+
+## Returns fractured crystal candy chunk & sugar spark meshes/materials for shatter animations.
+func get_candy_shatter_pack(theme_id: String, piece_type: int) -> Dictionary:
+	var col: Color = get_candy_palette_color(theme_id, piece_type)
+	var chunk_mesh: SphereMesh = _get_sphere("shatter_chunk_m_v2", 0.21, 0.32)
+	chunk_mesh.radial_segments = 5
+	chunk_mesh.rings = 1
+
+	var spark_mesh: ArrayMesh = _get_star_mesh("shatter_star_m", 0.14, 0.065, 0.055)
+
+	var mat_key: String = "shatter_mat_%s_%d" % [theme_id, piece_type]
+	var mat: StandardMaterial3D
+	if _materials.has(mat_key):
+		mat = _materials[mat_key] as StandardMaterial3D
+	else:
+		mat = StandardMaterial3D.new()
+		mat.albedo_color = col.lightened(0.08)
+		mat.roughness = 0.16
+		mat.metallic = 0.08
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 0.55
+		_materials[mat_key] = mat
+
+	var spark_mat: StandardMaterial3D = _get_emissive_mat("shatter_spark_" + col.to_html(false), col.lightened(0.35), 2.1)
+	return {
+		"chunk": chunk_mesh,
+		"spark": spark_mesh,
+		"mat": mat,
+		"spark_mat": spark_mat,
+	}
 
 
 ## Backward-compatible single-cell obstacle sculpture helper.
@@ -1028,157 +1332,541 @@ func _get_choco_shader_mat(key: String, crack_level: float) -> Material:
 	return sm
 
 
+func _get_candy_mat(
+	key: String,
+	col_top: Color,
+	col_bot: Color,
+	rim_col: Color,
+	roughness: float = 0.22,
+	metallic: float = 0.04,
+	rim_str: float = 0.45,
+	sparkle: float = 0.0,
+	stripe_mode: float = 0.0,
+	stripe_col: Color = Color(0.96, 0.98, 0.96),
+	emission_str: float = 0.08
+) -> Material:
+	if _shader_materials.has(key):
+		return _shader_materials[key] as Material
+	var sh: Shader = _load_shader("res://assets/shaders/candy_fantasy.gdshader")
+	if sh == null:
+		return _get_mat(key, col_top.lerp(col_bot, 0.35), roughness, metallic)
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	sm.set_shader_parameter("color_top", col_top)
+	sm.set_shader_parameter("color_bottom", col_bot)
+	sm.set_shader_parameter("rim_color", rim_col)
+	sm.set_shader_parameter("stripe_color", stripe_col)
+	sm.set_shader_parameter("roughness_val", roughness)
+	sm.set_shader_parameter("metallic_val", metallic)
+	sm.set_shader_parameter("rim_strength", rim_str)
+	sm.set_shader_parameter("sparkle_strength", sparkle)
+	sm.set_shader_parameter("stripe_mode", stripe_mode)
+	sm.set_shader_parameter("emission_strength", emission_str)
+	_shader_materials[key] = sm
+	return sm
+
+
+func _get_emissive_mat(key: String, color: Color, energy: float = 1.2) -> StandardMaterial3D:
+	if _materials.has(key):
+		return _materials[key] as StandardMaterial3D
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = energy
+	mat.roughness = 0.16
+	mat.metallic = 0.12
+	_materials[key] = mat
+	return mat
+
+
+func _get_lathe_mesh(
+	key: String,
+	profile: Array[Vector2],
+	segs: int = 20,
+	radial_wave_amp: float = 0.0,
+	radial_wave_freq: float = 0.0
+) -> ArrayMesh:
+	if _meshes.has(key):
+		return _meshes[key] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+
+	var ring_cnt: int = profile.size()
+	for j: int in range(ring_cnt):
+		var rad: float = maxf(profile[j].x, 0.015)
+		var y_val: float = profile[j].y
+		for k: int in range(segs):
+			var ang: float = TAU * float(k) / float(segs)
+			var w: float = 1.0 + (radial_wave_amp * cos(ang * radial_wave_freq) if radial_wave_amp > 0.0 else 0.0)
+			st.add_vertex(Vector3(cos(ang) * rad * w, y_val, sin(ang) * rad * w))
+
+	for j: int in range(ring_cnt - 1):
+		var r0: int = j * segs
+		var r1: int = (j + 1) * segs
+		for k: int in range(segs):
+			var kn: int = (k + 1) % segs
+			st.add_index(r0 + k)
+			st.add_index(r1 + kn)
+			st.add_index(r1 + k)
+
+			st.add_index(r0 + k)
+			st.add_index(r0 + kn)
+			st.add_index(r1 + kn)
+
+	var bot_c: int = ring_cnt * segs
+	st.add_vertex(Vector3(0.0, profile[0].y, 0.0))
+	var top_c: int = bot_c + 1
+	st.add_vertex(Vector3(0.0, profile[ring_cnt - 1].y, 0.0))
+	var r_top: int = (ring_cnt - 1) * segs
+	for k: int in range(segs):
+		var kn: int = (k + 1) % segs
+		st.add_index(bot_c)
+		st.add_index(kn)
+		st.add_index(k)
+
+		st.add_index(top_c)
+		st.add_index(r_top + k)
+		st.add_index(r_top + kn)
+
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	_meshes[key] = mesh
+	return mesh
+
+
+func _get_curved_banana_mesh(key: String) -> ArrayMesh:
+	if _meshes.has(key):
+		return _meshes[key] as ArrayMesh
+	var pts: Array[Vector3] = []
+	var rads: Array[float] = []
+	var steps: int = 8
+	for i: int in range(steps + 1):
+		var t: float = float(i) / float(steps)
+		var curve: float = sin(t * PI)
+		pts.append(Vector3(-0.14 + curve * 0.26, lerpf(-0.37, 0.36, t), curve * 0.06))
+		rads.append(lerpf(0.045, 0.145, pow(curve, 0.65)))
+	var mesh: ArrayMesh = _sweep_tube_mesh(pts, rads, 7)
+	_meshes[key] = mesh
+	return mesh
+
+
+func _get_star_mesh(key: String, outer_r: float, inner_r: float, half_z: float, points: int = 5) -> ArrayMesh:
+	if _meshes.has(key):
+		return _meshes[key] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring_n: int = points * 2
+	var rim_z: float = half_z * 0.34
+
+	for k: int in range(ring_n):
+		var ang: float = PI * 0.5 - TAU * float(k) / float(ring_n)
+		var r: float = outer_r if (k % 2 == 0) else inner_r
+		st.add_vertex(Vector3(cos(ang) * r, sin(ang) * r, rim_z))
+	for k: int in range(ring_n):
+		var ang: float = PI * 0.5 - TAU * float(k) / float(ring_n)
+		var r: float = outer_r if (k % 2 == 0) else inner_r
+		st.add_vertex(Vector3(cos(ang) * r, sin(ang) * r, -rim_z))
+
+	var front_apex: int = ring_n * 2
+	st.add_vertex(Vector3(0.0, 0.0, half_z))
+	var back_apex: int = front_apex + 1
+	st.add_vertex(Vector3(0.0, 0.0, -half_z))
+
+	for k: int in range(ring_n):
+		var kn: int = (k + 1) % ring_n
+		# Front fan (clockwise looking from +Z)
+		st.add_index(front_apex)
+		st.add_index(k)
+		st.add_index(kn)
+		# Back fan (clockwise looking from -Z)
+		st.add_index(back_apex)
+		st.add_index(ring_n + kn)
+		st.add_index(ring_n + k)
+		# Side rim bevel quad (outward winding)
+		st.add_index(ring_n + k)
+		st.add_index(ring_n + kn)
+		st.add_index(kn)
+
+		st.add_index(ring_n + k)
+		st.add_index(kn)
+		st.add_index(k)
+
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	_meshes[key] = mesh
+	return mesh
+
+
+func _get_wrap_wing_mesh(key: String) -> ArrayMesh:
+	var profile: Array[Vector2] = [
+		Vector2(0.04, 0.0),
+		Vector2(0.11, 0.08),
+		Vector2(0.20, 0.19),
+		Vector2(0.25, 0.27),
+	]
+	return _get_lathe_mesh(key, profile, 12, 0.16, 6.0)
+
+
 # ---------------------------------------------------------------------------
-# Theme 1: Fruits & Fruit Slimes (Frutalandia)
+# Theme 1: Distinct Realistic Fantasy Fruits & Fruit Slimes (Frutalandia)
 # ---------------------------------------------------------------------------
 func _build_fruit(root: Node3D, idx: int) -> void:
-	var leaf_mat: StandardMaterial3D = _get_mat("fruit_leaf", Color(0.18, 0.72, 0.28), 0.38, 0.0)
-	var stem_mat: StandardMaterial3D = _get_mat("fruit_stem", Color(0.38, 0.22, 0.12), 0.65, 0.0)
+	var leaf_mat: Material = _get_candy_mat(
+		"fr_leaf_m", Color(0.32, 0.86, 0.36), Color(0.12, 0.50, 0.20),
+		Color(0.75, 1.0, 0.65), 0.30, 0.02, 0.38
+	)
+	var stem_mat: StandardMaterial3D = _get_mat("fruit_stem", Color(0.38, 0.22, 0.12), 0.62, 0.0)
 
 	match idx:
-		0: # Strawberry Slime Creature
-			var berry_mat: StandardMaterial3D = _get_mat("fruit_strawberry", Color(0.90, 0.18, 0.30), 0.24, 0.04)
-			_add_mesh(root, _get_sphere("slime_berry", 0.35, 0.66), berry_mat, Vector3(0, -0.05, 0), Vector3(1.06, 0.96, 1.0), Vector3.ZERO, true)
-			_add_mesh(root, _get_cylinder("berry_calyx", 0.24, 0.05, 0.08, 6), leaf_mat, Vector3(0, 0.28, 0), Vector3.ONE, Vector3(0, 15.0, 0))
-			_add_mesh(root, _get_cylinder("fruit_stem_sm", 0.04, 0.05, 0.14, 6), stem_mat, Vector3(0, 0.37, 0))
-			_add_slime_eyes(root, 0.31, 0.02, 0.12)
-		1: # Lemon
-			var lemon_mat: StandardMaterial3D = _get_mat("fruit_lemon", Color(0.94, 0.79, 0.18), 0.24, 0.04)
-			_add_mesh(root, _get_sphere("lemon_body", 0.31, 0.62), lemon_mat, Vector3.ZERO, Vector3(1.28, 0.92, 0.92), Vector3(0, 0, 18.0), true)
-			_add_mesh(root, _get_sculpted_leaf_mesh("lemon_leaf_s", 0.26, 0.13, 0.04), leaf_mat, Vector3(0.08, 0.24, 0.04), Vector3.ONE, Vector3(10.0, 0.0, 26.0))
-		2: # Green Apple Slime Creature
-			var apple_mat: StandardMaterial3D = _get_mat("fruit_apple", Color(0.22, 0.78, 0.34), 0.22, 0.05)
-			_add_mesh(root, _get_sphere("slime_apple", 0.36, 0.64), apple_mat, Vector3(0, -0.04, 0), Vector3(1.08, 0.92, 1.04), Vector3.ZERO, true)
-			_add_mesh(root, _get_cylinder("apple_stem", 0.038, 0.045, 0.18, 6), stem_mat, Vector3(0, 0.32, 0), Vector3.ONE, Vector3(0, 0, -10.0))
-			_add_mesh(root, _get_sculpted_leaf_mesh("apple_leaf_s", 0.25, 0.13, 0.04), leaf_mat, Vector3(0.04, 0.33, 0), Vector3.ONE, Vector3(14.0, 10.0, 22.0))
-			_add_slime_eyes(root, 0.33, 0.02, 0.12)
-		3: # Blueberry
-			var blue_mat: StandardMaterial3D = _get_mat("fruit_blueberry", Color(0.18, 0.46, 0.92), 0.24, 0.05)
-			var crown_mat: StandardMaterial3D = _get_mat("fruit_blueberry_crown", Color(0.11, 0.28, 0.66), 0.4, 0.0)
-			_add_mesh(root, _get_sphere("blue_body", 0.36, 0.64), blue_mat, Vector3(0, -0.02, 0), Vector3(1.04, 0.90, 1.04), Vector3.ZERO, true)
-			_add_mesh(root, _get_cylinder("blue_crown", 0.15, 0.10, 0.10, 6), crown_mat, Vector3(0, 0.29, 0))
-			_add_mesh(root, _get_sculpted_leaf_mesh("blue_leaf_s", 0.22, 0.11, 0.04), leaf_mat, Vector3(0.06, 0.29, 0.03), Vector3.ONE, Vector3(8.0, 0.0, 22.0))
-		4: # Grape Jelly Slime Creature
-			var grape_mat: StandardMaterial3D = _get_mat("fruit_grape", Color(0.58, 0.22, 0.88), 0.22, 0.05)
-			_add_mesh(root, _get_sphere("slime_grape_body", 0.33, 0.60), grape_mat, Vector3(0, -0.06, 0), Vector3(1.06, 0.94, 1.0), Vector3.ZERO, true)
-			_add_mesh(root, _get_sphere("grape_top_l", 0.15, 0.28), grape_mat, Vector3(-0.15, 0.22, 0.02))
-			_add_mesh(root, _get_sphere("grape_top_r", 0.15, 0.28), grape_mat, Vector3(0.15, 0.22, -0.02))
-			_add_mesh(root, _get_cylinder("grape_stem", 0.04, 0.04, 0.14, 6), stem_mat, Vector3(0, 0.34, 0))
-			_add_slime_eyes(root, 0.30, -0.02, 0.11)
-		_: # Orange
-			var orange_mat: StandardMaterial3D = _get_mat("fruit_orange", Color(0.94, 0.49, 0.14), 0.25, 0.04)
-			_add_mesh(root, _get_sphere("orange_body", 0.36, 0.70), orange_mat, Vector3(0, -0.02, 0), Vector3(1.0, 0.96, 1.0), Vector3.ZERO, true)
-			_add_mesh(root, _get_cylinder("orange_cap", 0.07, 0.07, 0.06, 6), leaf_mat, Vector3(0, 0.33, 0))
-			_add_mesh(root, _get_sculpted_leaf_mesh("orange_leaf_s", 0.26, 0.14, 0.04), leaf_mat, Vector3(0.05, 0.33, 0), Vector3.ONE, Vector3(8.0, 15.0, 24.0))
+		0: # Pointed Heart Strawberry with 3D Seeds & Star Calyx (Crimson)
+			var berry_mat: Material = _get_candy_mat(
+				"fr_strawberry", Color(1.0, 0.22, 0.34), Color(0.72, 0.06, 0.18),
+				Color(1.0, 0.72, 0.80), 0.18, 0.04, 0.45, 0.30
+			)
+			var seed_mat: StandardMaterial3D = _get_mat("fr_seed_gold", Color(1.0, 0.86, 0.38), 0.26, 0.15)
+			var straw_mesh: ArrayMesh = _get_lathe_mesh("fr_strawberry_mesh", [
+				Vector2(0.03, -0.37),
+				Vector2(0.16, -0.22),
+				Vector2(0.30, -0.02),
+				Vector2(0.35, 0.16),
+				Vector2(0.26, 0.28),
+				Vector2(0.11, 0.31),
+			], 18)
+			var body := Node3D.new()
+			body.rotation_degrees = Vector3(8.0, 0.0, -8.0)
+			root.add_child(body)
+			_add_mesh(body, straw_mesh, berry_mat, Vector3.ZERO, Vector3(1.0, 1.0, 0.92), Vector3.ZERO, true)
+
+			var seed_m: SphereMesh = _get_sphere("fr_seed_m", 0.028, 0.068)
+			var seed_pts: Array[Vector3] = [
+				Vector3(-0.14, 0.12, 0.29), Vector3(0.0, 0.14, 0.32), Vector3(0.14, 0.12, 0.29),
+				Vector3(-0.20, -0.02, 0.24), Vector3(-0.07, -0.02, 0.29), Vector3(0.07, -0.02, 0.29), Vector3(0.20, -0.02, 0.24),
+				Vector3(-0.10, -0.17, 0.19), Vector3(0.04, -0.17, 0.21), Vector3(0.0, -0.26, 0.13),
+			]
+			for sp: Vector3 in seed_pts:
+				_add_mesh(body, seed_m, seed_mat, sp)
+
+			var leaf_s: ArrayMesh = _get_sculpted_leaf_mesh("fr_calyx_leaf", 0.24, 0.11, 0.05)
+			for k: int in range(5):
+				var ang: float = TAU * float(k) / 5.0
+				_add_mesh(body, leaf_s, leaf_mat, Vector3(0.0, 0.30, 0.0), Vector3.ONE, Vector3(0.0, rad_to_deg(ang), -18.0))
+			_add_mesh(body, _get_cylinder("fr_straw_stem", 0.036, 0.048, 0.16, 6), stem_mat, Vector3(0.0, 0.36, 0.0))
+
+		1: # Curved Golden Crescent Banana (Bright Yellow)
+			var ban_mat: Material = _get_candy_mat(
+				"fr_banana", Color(1.0, 0.92, 0.28), Color(0.88, 0.62, 0.06),
+				Color(1.0, 0.97, 0.72), 0.26, 0.04, 0.44, 0.15
+			)
+			var tip_mat: StandardMaterial3D = _get_mat("fr_ban_tip", Color(0.32, 0.18, 0.08), 0.55, 0.0)
+			var ban_pivot := Node3D.new()
+			ban_pivot.rotation_degrees = Vector3(8.0, 14.0, -14.0)
+			root.add_child(ban_pivot)
+			_add_mesh(ban_pivot, _get_curved_banana_mesh("fr_banana_crescent"), ban_mat, Vector3.ZERO, Vector3(1.16, 1.06, 1.16), Vector3.ZERO, true)
+			_add_mesh(ban_pivot, _get_cylinder("fr_ban_stem", 0.04, 0.055, 0.14, 6), tip_mat, Vector3(-0.17, 0.42, 0.0), Vector3.ONE, Vector3(0.0, 0.0, 26.0))
+			_add_mesh(ban_pivot, _get_sphere("fr_ban_nib", 0.045, 0.09), tip_mat, Vector3(-0.17, -0.40, 0.0))
+
+		2: # Tall Hourglass Emerald Pear with Twin Leaves (Lush Green)
+			var pear_mat: Material = _get_candy_mat(
+				"fr_pear", Color(0.56, 0.94, 0.28), Color(0.14, 0.58, 0.20),
+				Color(0.84, 1.0, 0.64), 0.20, 0.04, 0.44, 0.20
+			)
+			var pear_mesh: ArrayMesh = _get_lathe_mesh("fr_pear_mesh", [
+				Vector2(0.10, -0.36),
+				Vector2(0.31, -0.22),
+				Vector2(0.34, -0.06),
+				Vector2(0.24, 0.12),
+				Vector2(0.17, 0.24),
+				Vector2(0.08, 0.34),
+			], 20)
+			_add_mesh(root, pear_mesh, pear_mat, Vector3(0.0, -0.02, 0.0), Vector3(1.0, 1.0, 0.94), Vector3(0.0, 0.0, 6.0), true)
+			_add_mesh(root, _get_cylinder("pear_stem", 0.036, 0.048, 0.18, 6), stem_mat, Vector3(-0.02, 0.38, 0.0), Vector3.ONE, Vector3(0.0, 0.0, 12.0))
+			var leaf_s: ArrayMesh = _get_sculpted_leaf_mesh("fr_pear_leaf", 0.26, 0.13, 0.05)
+			_add_mesh(root, leaf_s, leaf_mat, Vector3(-0.01, 0.36, 0.02), Vector3.ONE, Vector3(12.0, 10.0, 26.0))
+			_add_mesh(root, leaf_s, leaf_mat, Vector3(-0.04, 0.36, 0.02), Vector3.ONE * 0.85, Vector3(10.0, 165.0, 20.0))
+
+		3: # Royal Blueberry Trio Trefoil Cluster (Deep Cobalt Blue)
+			var blue_mat: Material = _get_candy_mat(
+				"fr_blueberry", Color(0.26, 0.62, 1.0), Color(0.08, 0.22, 0.68),
+				Color(0.70, 0.90, 1.0), 0.18, 0.05, 0.48, 0.45
+			)
+			var crown_mat: StandardMaterial3D = _get_mat("fr_blue_crown", Color(0.09, 0.22, 0.56), 0.36, 0.0)
+			var b_mesh: SphereMesh = _get_sphere("fr_blue_trio", 0.22, 0.39)
+			var cr_mesh: CylinderMesh = _get_cylinder("fr_blue_cr", 0.10, 0.06, 0.07, 5)
+			var trio_pts: Array[Vector3] = [
+				Vector3(-0.18, -0.10, 0.04),
+				Vector3(0.18, -0.10, -0.02),
+				Vector3(0.0, 0.17, 0.08),
+			]
+			for i: int in range(3):
+				_add_mesh(root, b_mesh, blue_mat, trio_pts[i], Vector3.ONE, Vector3.ZERO, i == 2)
+				_add_mesh(root, cr_mesh, crown_mat, trio_pts[i] + Vector3(0.0, 0.19, 0.02))
+			var leaf_s: ArrayMesh = _get_sculpted_leaf_mesh("fr_blue_leaf", 0.28, 0.14, 0.05)
+			_add_mesh(root, leaf_s, leaf_mat, Vector3(0.02, 0.26, -0.06), Vector3.ONE, Vector3(12.0, -18.0, 28.0))
+			_add_mesh(root, leaf_s, leaf_mat, Vector3(-0.02, 0.24, -0.06), Vector3.ONE * 0.9, Vector3(12.0, 160.0, 24.0))
+
+		4: # Pyramidal V-Shaped Grape Bunch (Amethyst Purple)
+			var grape_mat: Material = _get_candy_mat(
+				"fr_grape", Color(0.76, 0.36, 1.0), Color(0.36, 0.08, 0.64),
+				Color(0.94, 0.82, 1.0), 0.18, 0.05, 0.46, 0.32
+			)
+			var g_mesh: SphereMesh = _get_sphere("fr_grape_orb", 0.135, 0.25)
+			var bunch: Array[Vector3] = [
+				Vector3(-0.26, 0.16, -0.02), Vector3(-0.09, 0.18, 0.08), Vector3(0.09, 0.18, 0.08), Vector3(0.26, 0.16, -0.02),
+				Vector3(-0.17, -0.01, 0.06), Vector3(0.0, -0.01, 0.12), Vector3(0.17, -0.01, 0.06),
+				Vector3(-0.08, -0.18, 0.05), Vector3(0.08, -0.18, 0.05),
+				Vector3(0.0, -0.33, 0.02),
+			]
+			for i: int in range(bunch.size()):
+				_add_mesh(root, g_mesh, grape_mat, bunch[i], Vector3.ONE, Vector3.ZERO, i == 5)
+			_add_mesh(root, _get_cylinder("fr_grape_stem", 0.036, 0.048, 0.18, 6), stem_mat, Vector3(-0.02, 0.34, 0.0), Vector3.ONE, Vector3(0.0, 0.0, 14.0))
+			_add_mesh(root, _get_sculpted_leaf_mesh("fr_grape_leaf", 0.30, 0.18, 0.05), leaf_mat, Vector3(0.0, 0.30, 0.02), Vector3.ONE, Vector3(14.0, 10.0, 16.0))
+
+		_: # 5: Angled Segmented Citrus Wheel Slice (Bright Tangerine Orange)
+			var peel_mat: Material = _get_candy_mat(
+				"fr_orange_peel", Color(1.0, 0.62, 0.14), Color(0.86, 0.34, 0.04),
+				Color(1.0, 0.90, 0.62), 0.24, 0.04, 0.44
+			)
+			var pith_mat: StandardMaterial3D = _get_mat("fr_orange_pith", Color(0.98, 0.94, 0.82), 0.42, 0.0)
+			var pulp_mat: Material = _get_candy_mat(
+				"fr_orange_pulp", Color(1.0, 0.54, 0.08), Color(0.94, 0.36, 0.04),
+				Color(1.0, 0.88, 0.56), 0.14, 0.05, 0.48, 0.50
+			)
+			var wheel := Node3D.new()
+			wheel.rotation_degrees = Vector3(24.0, -12.0, 8.0)
+			root.add_child(wheel)
+			_add_mesh(wheel, _get_cylinder("fr_or_peel", 0.39, 0.39, 0.17, 20), peel_mat, Vector3.ZERO, Vector3.ONE, Vector3(90.0, 0.0, 0.0), true)
+			_add_mesh(wheel, _get_cylinder("fr_or_pith_v2", 0.335, 0.335, 0.155, 20), pith_mat, Vector3.ZERO, Vector3.ONE, Vector3(90.0, 0.0, 0.0))
+			var wedge_m: CylinderMesh = _get_cylinder("fr_or_wedge_v2", 0.095, 0.022, 0.185, 6)
+			for w_idx: int in range(8):
+				var ang: float = TAU * float(w_idx) / 8.0
+				_add_mesh(wheel, wedge_m, pulp_mat, Vector3(cos(ang) * 0.165, sin(ang) * 0.165, 0.028), Vector3(0.92, 1.0, 1.0), Vector3(0.0, 0.0, rad_to_deg(ang) - 90.0))
+			_add_mesh(wheel, _get_sculpted_leaf_mesh("fr_or_leaf", 0.24, 0.12, 0.04), leaf_mat, Vector3(0.18, 0.34, 0.0), Vector3.ONE, Vector3(8.0, 0.0, 32.0))
 
 
 # ---------------------------------------------------------------------------
-# Theme 2: Chocolates, Sodas & Fizz Slimes (ChocoFizz)
+# Theme 2: Distinct Realistic Fantasy Chocolates & Sodas (ChocoFizz)
 # ---------------------------------------------------------------------------
 func _build_choco_soda(root: Node3D, idx: int) -> void:
-	var silver_mat: StandardMaterial3D = _get_mat("soda_silver", Color(0.80, 0.84, 0.89), 0.24, 0.80)
-	var white_mat: StandardMaterial3D = _get_mat("soda_white", Color(0.94, 0.94, 0.96), 0.28, 0.0)
+	var silver_mat: StandardMaterial3D = _get_mat("soda_silver", Color(0.86, 0.90, 0.94), 0.16, 0.85)
+	var white_mat: StandardMaterial3D = _get_mat("soda_white", Color(0.96, 0.96, 0.98), 0.24, 0.0)
 
 	match idx:
-		0: # Chocolate Bar with Gold Foil Wrapper
-			var choco_mat: StandardMaterial3D = _get_mat("choco_dark", Color(0.32, 0.15, 0.08), 0.28, 0.05)
-			var gold_mat: StandardMaterial3D = _get_mat("choco_gold", Color(0.88, 0.67, 0.22), 0.24, 0.80)
-			_add_mesh(root, _get_box("choco_slab", Vector3(0.54, 0.68, 0.20)), choco_mat, Vector3(0, 0.04, 0), Vector3.ONE, Vector3(8.0, 12.0, -8.0), true)
-			for gx: float in [-0.12, 0.12]:
-				for gy: float in [0.06, 0.24]:
-					_add_mesh(root, _get_box("choco_pip", Vector3(0.18, 0.14, 0.07)), choco_mat, Vector3(gx, gy, 0.11), Vector3.ONE, Vector3(8.0, 12.0, -8.0))
-			_add_mesh(root, _get_box("choco_foil", Vector3(0.58, 0.28, 0.24)), gold_mat, Vector3(0, -0.22, 0), Vector3.ONE, Vector3(8.0, 12.0, -8.0))
-		1: # Cola Can
-			var cola_mat: StandardMaterial3D = _get_mat("soda_cola", Color(0.84, 0.16, 0.22), 0.22, 0.30)
-			_add_mesh(root, _get_cylinder("can_body", 0.27, 0.27, 0.66, 14), cola_mat, Vector3.ZERO, Vector3.ONE, Vector3(10.0, 0.0, 12.0), true)
-			_add_mesh(root, _get_cylinder("can_band", 0.276, 0.276, 0.15, 14), white_mat, Vector3.ZERO, Vector3.ONE, Vector3(10.0, 0.0, 12.0))
-			_add_mesh(root, _get_cylinder("can_rim", 0.25, 0.27, 0.06, 14), silver_mat, Vector3(-0.07, 0.33, 0.01), Vector3.ONE, Vector3(10.0, 0.0, 12.0))
-			_add_mesh(root, _get_cylinder("can_rim_bot", 0.27, 0.24, 0.06, 14), silver_mat, Vector3(0.07, -0.33, -0.01), Vector3.ONE, Vector3(10.0, 0.0, 12.0))
-		2: # Lime Soda Slime Creature
-			var lime_mat: StandardMaterial3D = _get_mat("soda_lime", Color(0.18, 0.78, 0.42), 0.18, 0.08)
-			_add_mesh(root, _get_sphere("slime_lime", 0.35, 0.62), lime_mat, Vector3(0, -0.05, 0), Vector3(1.06, 0.92, 1.0), Vector3.ZERO, true)
-			_add_mesh(root, _get_sphere("fizz_bub_1", 0.10, 0.20), white_mat, Vector3(-0.12, 0.28, 0.02))
-			_add_mesh(root, _get_sphere("fizz_bub_2", 0.13, 0.24), white_mat, Vector3(0.08, 0.31, -0.02))
-			_add_slime_eyes(root, 0.31, -0.02, 0.12)
-		3: # Berry Soda Bottle
-			var berry_can_mat: StandardMaterial3D = _get_mat("soda_berry", Color(0.16, 0.50, 0.92), 0.20, 0.25)
-			var cyan_mat: StandardMaterial3D = _get_mat("soda_cyan", Color(0.45, 0.84, 0.94), 0.24, 0.20)
-			_add_mesh(root, _get_cylinder("bottle_body", 0.24, 0.26, 0.48, 14), berry_can_mat, Vector3(0, -0.10, 0), Vector3.ONE, Vector3(0, 0, -10.0), true)
-			_add_mesh(root, _get_cylinder("bottle_label", 0.256, 0.256, 0.16, 14), cyan_mat, Vector3(0, -0.08, 0), Vector3.ONE, Vector3(0, 0, -10.0))
-			_add_mesh(root, _get_cylinder("bottle_neck", 0.10, 0.22, 0.24, 14), berry_can_mat, Vector3(0.04, 0.22, 0), Vector3.ONE, Vector3(0, 0, -10.0))
-			_add_mesh(root, _get_cylinder("bottle_cap", 0.11, 0.11, 0.10, 12), silver_mat, Vector3(0.07, 0.36, 0), Vector3.ONE, Vector3(0, 0, -10.0))
-		4: # Caramel Truffle Slime Creature
-			var milk_choco_mat: StandardMaterial3D = _get_mat("choco_milk", Color(0.52, 0.29, 0.16), 0.24, 0.05)
-			var caramel_mat: StandardMaterial3D = _get_mat("choco_caramel", Color(0.88, 0.62, 0.22), 0.20, 0.12)
-			var cup_mat: StandardMaterial3D = _get_mat("choco_cup", Color(0.55, 0.24, 0.80), 0.38, 0.15)
-			_add_mesh(root, _get_cylinder("truffle_cup", 0.31, 0.22, 0.26, 12), cup_mat, Vector3(0, -0.18, 0))
-			_add_mesh(root, _get_sphere("slime_truffle", 0.33, 0.56), milk_choco_mat, Vector3(0, 0.05, 0), Vector3(1.04, 0.94, 1.0), Vector3.ZERO, true)
-			_add_mesh(root, _get_torus("truffle_drizzle", 0.13, 0.22), caramel_mat, Vector3(0, 0.27, 0))
-			_add_slime_eyes(root, 0.30, 0.06, 0.11)
-		_: # Orange Soda Cup with Straw
-			var orange_cup_mat: StandardMaterial3D = _get_mat("soda_orange", Color(0.92, 0.48, 0.14), 0.24, 0.05)
-			var straw_mat: StandardMaterial3D = _get_mat("soda_straw", Color(0.92, 0.26, 0.44), 0.26, 0.0)
-			_add_mesh(root, _get_cylinder("scup_body", 0.29, 0.20, 0.52, 14), orange_cup_mat, Vector3(0, -0.08, 0), Vector3.ONE, Vector3.ZERO, true)
-			_add_mesh(root, _get_sphere("scup_lid", 0.28, 0.28), white_mat, Vector3(0, 0.18, 0))
-			_add_mesh(root, _get_cylinder("scup_straw", 0.038, 0.038, 0.34, 8), straw_mat, Vector3(0.08, 0.38, 0), Vector3.ONE, Vector3(0, 0, -24.0))
+		0: # Embossed Dark Chocolate Bar with Gold Foil Wrapper
+			var choco_mat: Material = _get_candy_mat(
+				"ch_bar_dark", Color(0.42, 0.20, 0.10), Color(0.20, 0.08, 0.04),
+				Color(0.84, 0.56, 0.28), 0.24, 0.06, 0.38
+			)
+			var gold_mat: Material = _get_candy_mat(
+				"ch_bar_gold", Color(1.0, 0.84, 0.32), Color(0.72, 0.48, 0.12),
+				Color(1.0, 0.95, 0.68), 0.20, 0.82, 0.55, 0.45
+			)
+			var bar := Node3D.new()
+			bar.rotation_degrees = Vector3(10.0, 14.0, -10.0)
+			root.add_child(bar)
+			_add_mesh(bar, _get_box("ch_slab", Vector3(0.54, 0.72, 0.20)), choco_mat, Vector3(0.0, 0.04, 0.0), Vector3.ONE, Vector3.ZERO, true)
+			for gx: float in [-0.125, 0.125]:
+				for gy: float in [0.04, 0.24]:
+					_add_mesh(bar, _get_box("ch_pip", Vector3(0.18, 0.145, 0.075)), choco_mat, Vector3(gx, gy, 0.115))
+			_add_mesh(bar, _get_box("ch_foil_rim", Vector3(0.56, 0.05, 0.22)), silver_mat, Vector3(0.0, -0.07, 0.0))
+			_add_mesh(bar, _get_box("ch_foil", Vector3(0.59, 0.29, 0.24)), gold_mat, Vector3(0.0, -0.22, 0.0))
+
+		1: # Crimson Metallic Soda Can with Pull-Tab & Fizz Pearls
+			var cola_mat: Material = _get_candy_mat(
+				"ch_can_red", Color(0.98, 0.22, 0.28), Color(0.56, 0.06, 0.12),
+				Color(1.0, 0.76, 0.80), 0.18, 0.38, 0.46
+			)
+			var can := Node3D.new()
+			can.rotation_degrees = Vector3(12.0, 0.0, 12.0)
+			root.add_child(can)
+			_add_mesh(can, _get_cylinder("can_body", 0.27, 0.27, 0.66, 16), cola_mat, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, true)
+			_add_mesh(can, _get_cylinder("can_band", 0.276, 0.276, 0.15, 16), white_mat, Vector3.ZERO)
+			_add_mesh(can, _get_cylinder("can_rim_t", 0.23, 0.27, 0.06, 16), silver_mat, Vector3(0.0, 0.34, 0.0))
+			_add_mesh(can, _get_cylinder("can_rim_b", 0.27, 0.23, 0.06, 16), silver_mat, Vector3(0.0, -0.34, 0.0))
+			_add_mesh(can, _get_torus("can_tab", 0.025, 0.07), silver_mat, Vector3(0.06, 0.38, 0.02))
+
+		2: # Mint-Glazed Sprinkle Donut (Clear Open Ring Hole!)
+			var dough_mat: Material = _get_candy_mat(
+				"ch_donut_dough", Color(0.92, 0.70, 0.40), Color(0.66, 0.42, 0.18),
+				Color(1.0, 0.88, 0.66), 0.44, 0.02, 0.30
+			)
+			var glaze_mat: Material = _get_candy_mat(
+				"ch_donut_mint", Color(0.28, 0.96, 0.66), Color(0.08, 0.62, 0.42),
+				Color(0.78, 1.0, 0.90), 0.16, 0.05, 0.46, 0.28
+			)
+			var donut := Node3D.new()
+			donut.rotation_degrees = Vector3(68.0, -10.0, 12.0)
+			root.add_child(donut)
+			_add_mesh(donut, _get_torus("ch_donut_base", 0.145, 0.39), dough_mat, Vector3(0.0, -0.02, 0.0), Vector3.ONE, Vector3.ZERO, true)
+			_add_mesh(donut, _get_torus("ch_donut_glaze", 0.125, 0.37), glaze_mat, Vector3(0.0, 0.04, 0.0))
+			var sp_cols: Array[Color] = [Color(1.0, 0.28, 0.45), Color(1.0, 0.86, 0.24), Color(0.98, 0.98, 1.0), Color(0.32, 0.76, 1.0)]
+			var sp_mesh: BoxMesh = _get_box("ch_donut_spr", Vector3(0.09, 0.036, 0.036))
+			for s_i: int in range(8):
+				var ang: float = TAU * float(s_i) / 8.0
+				var smat: StandardMaterial3D = _get_mat("ch_sp_%d" % (s_i % 4), sp_cols[s_i % 4], 0.22, 0.0)
+				_add_mesh(donut, sp_mesh, smat, Vector3(cos(ang) * 0.26, 0.135, sin(ang) * 0.26), Vector3.ONE, Vector3(0.0, rad_to_deg(-ang) + 32.0, 10.0))
+
+		3: # Sculpted Sky-Blue Glass Soda Bottle
+			var glass_mat: Material = _get_candy_mat(
+				"ch_bottle_blue", Color(0.32, 0.80, 1.0), Color(0.08, 0.34, 0.82),
+				Color(0.80, 0.96, 1.0), 0.12, 0.18, 0.56, 0.40
+			)
+			var cyan_band: StandardMaterial3D = _get_mat("ch_bottle_band", Color(0.55, 0.92, 1.0), 0.20, 0.18)
+			var bottle_mesh: ArrayMesh = _get_lathe_mesh("ch_bottle_lathe", [
+				Vector2(0.22, -0.37),
+				Vector2(0.24, -0.30),
+				Vector2(0.24, 0.02),
+				Vector2(0.18, 0.12),
+				Vector2(0.095, 0.24),
+				Vector2(0.092, 0.34),
+				Vector2(0.115, 0.36),
+			], 18)
+			var b_pivot := Node3D.new()
+			b_pivot.rotation_degrees = Vector3(6.0, 0.0, -12.0)
+			root.add_child(b_pivot)
+			_add_mesh(b_pivot, bottle_mesh, glass_mat, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, true)
+			_add_mesh(b_pivot, _get_cylinder("ch_b_label", 0.248, 0.248, 0.16, 16), cyan_band, Vector3(0.0, -0.14, 0.0))
+			_add_mesh(b_pivot, _get_cylinder("ch_b_cap", 0.118, 0.118, 0.075, 12), silver_mat, Vector3(0.0, 0.39, 0.0))
+
+		4: # Fluted Velvet Cupcake with Swirled Frosting Spire & Cherry
+			var liner_mat: Material = _get_candy_mat(
+				"ch_cup_liner", Color(0.70, 0.32, 0.90), Color(0.38, 0.12, 0.58),
+				Color(0.92, 0.72, 1.0), 0.38, 0.04, 0.35
+			)
+			var frost_mat: Material = _get_candy_mat(
+				"ch_cup_frost", Color(0.98, 0.78, 0.42), Color(0.68, 0.36, 0.14),
+				Color(1.0, 0.94, 0.78), 0.22, 0.06, 0.46, 0.30
+			)
+			var cherry_mat: Material = _get_candy_mat(
+				"ch_cup_cherry", Color(1.0, 0.18, 0.30), Color(0.64, 0.04, 0.14),
+				Color(1.0, 0.78, 0.84), 0.14, 0.05, 0.50
+			)
+			var liner_m: ArrayMesh = _get_lathe_mesh("ch_liner_lathe", [
+				Vector2(0.21, -0.35),
+				Vector2(0.26, -0.18),
+				Vector2(0.31, -0.02),
+			], 18, 0.045, 9.0)
+			var spire_m: ArrayMesh = _get_lathe_mesh("ch_spire_lathe", [
+				Vector2(0.31, -0.04),
+				Vector2(0.29, 0.08),
+				Vector2(0.21, 0.19),
+				Vector2(0.11, 0.28),
+				Vector2(0.04, 0.33),
+			], 18, 0.06, 6.0)
+			_add_mesh(root, liner_m, liner_mat, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, true)
+			_add_mesh(root, spire_m, frost_mat, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, true)
+			_add_mesh(root, _get_sphere("ch_cup_cherry_s", 0.095, 0.18), cherry_mat, Vector3(0.0, 0.38, 0.03))
+
+		_: # 5: Warm Orange Milkshake Float Cup with Whipped Foam & Striped Straw
+			var cup_mat: Material = _get_candy_mat(
+				"ch_float_cup", Color(1.0, 0.62, 0.18), Color(0.84, 0.34, 0.06),
+				Color(1.0, 0.90, 0.66), 0.22, 0.06, 0.44
+			)
+			var straw_mat: Material = _get_candy_mat(
+				"ch_float_straw", Color(0.96, 0.24, 0.42), Color(0.88, 0.16, 0.34),
+				Color.WHITE, 0.22, 0.0, 0.25, 0.0, 1.0, Color.WHITE
+			)
+			_add_mesh(root, _get_cylinder("ch_fcup_body", 0.30, 0.19, 0.52, 16), cup_mat, Vector3(0.0, -0.11, 0.0), Vector3.ONE, Vector3.ZERO, true)
+			_add_mesh(root, _get_sphere("ch_fcup_foam", 0.29, 0.28), white_mat, Vector3(0.0, 0.15, 0.0))
+			_add_mesh(root, _get_sphere("ch_fcup_swirl", 0.16, 0.18), white_mat, Vector3(0.0, 0.26, 0.0))
+			_add_mesh(root, _get_cylinder("ch_fcup_straw", 0.042, 0.042, 0.42, 10), straw_mat, Vector3(0.11, 0.36, 0.02), Vector3.ONE, Vector3(0.0, 0.0, -24.0))
 
 
 # ---------------------------------------------------------------------------
-# Theme 3: Muted Cotton Candy, Marshmallows & Slimes (Nube Dulce)
+# Theme 3: Distinct Realistic Fantasy Cotton Clouds & Sweets (Nube Dulce)
 # ---------------------------------------------------------------------------
 func _build_cotton_cloud(root: Node3D, idx: int) -> void:
-	var cone_mat: StandardMaterial3D = _get_mat("cloud_cone", Color(0.84, 0.72, 0.56), 0.50, 0.0)
-	var stick_mat: StandardMaterial3D = _get_mat("cloud_stick", Color(0.88, 0.86, 0.90), 0.38, 0.0)
+	var cone_mat: Material = _get_candy_mat(
+		"cl_cone", Color(0.92, 0.78, 0.56), Color(0.70, 0.52, 0.32),
+		Color(1.0, 0.92, 0.78), 0.44, 0.02, 0.30
+	)
+	var stick_mat: StandardMaterial3D = _get_mat("cl_stick", Color(0.92, 0.90, 0.94), 0.30, 0.0)
 
 	match idx:
-		0: # Dusty-Rose Cotton Candy
-			var pink_mat: StandardMaterial3D = _get_mat("cloud_pink", Color(0.84, 0.42, 0.62), 0.52, 0.0)
-			_add_mesh(root, _get_cylinder("cc_cone", 0.12, 0.03, 0.42, 10), cone_mat, Vector3(0, -0.24, 0))
+		0: # Rose Pink Cotton Candy Cone with Sparkling Cloud Fluff
+			var pink_mat: Material = _get_candy_mat(
+				"cl_cotton_pink", Color(0.98, 0.58, 0.78), Color(0.76, 0.30, 0.54),
+				Color(1.0, 0.88, 0.96), 0.46, 0.0, 0.52, 0.65
+			)
+			var cc_pivot := Node3D.new()
+			cc_pivot.rotation_degrees = Vector3(6.0, 0.0, -6.0)
+			root.add_child(cc_pivot)
+			_add_mesh(cc_pivot, _get_cylinder("cl_cc_cone", 0.13, 0.03, 0.42, 10), cone_mat, Vector3(0.0, -0.24, 0.0))
+			var lobe: ArrayMesh = _get_sculpted_cloud_lobe_mesh("cl_cc_lobe", 0.24)
 			var puffs: Array[Vector3] = [
-				Vector3(0, 0.14, 0),
-				Vector3(-0.18, 0.06, 0.06),
-				Vector3(0.18, 0.06, -0.04),
-				Vector3(0.0, 0.28, 0.02),
-				Vector3(0.05, 0.05, -0.14),
+				Vector3(0.0, 0.12, 0.0), Vector3(-0.18, 0.06, 0.05), Vector3(0.18, 0.08, -0.03),
+				Vector3(0.0, 0.28, 0.03), Vector3(-0.10, 0.22, -0.08),
 			]
 			for i: int in range(puffs.size()):
-				_add_mesh(root, _get_sphere("cc_puff", 0.21, 0.40), pink_mat, puffs[i], Vector3.ONE, Vector3.ZERO, i == 0)
-		1: # Marshmallow Slime Creature
-			var mallow_white: StandardMaterial3D = _get_mat("mallow_white", Color(0.88, 0.82, 0.80), 0.52, 0.0)
-			var mallow_gold: StandardMaterial3D = _get_mat("mallow_gold", Color(0.90, 0.72, 0.36), 0.48, 0.0)
-			_add_mesh(root, _get_cylinder("slime_mallow", 0.31, 0.32, 0.58, 14), mallow_white, Vector3(0, -0.02, 0), Vector3.ONE, Vector3(8.0, 0.0, 0.0), true)
-			_add_mesh(root, _get_cylinder("mallow_band", 0.318, 0.318, 0.14, 14), mallow_gold, Vector3(0, -0.14, 0), Vector3.ONE, Vector3(8.0, 0.0, 0.0))
-			_add_slime_eyes(root, 0.29, 0.08, 0.11)
-		2: # Soft Mint Swirl Lollipop
-			var mint_mat: StandardMaterial3D = _get_mat("cloud_mint", Color(0.28, 0.74, 0.58), 0.26, 0.04)
-			var cream_gloss: StandardMaterial3D = _get_mat("cloud_cream_gloss", Color(0.90, 0.90, 0.92), 0.24, 0.04)
-			_add_mesh(root, _get_cylinder("lolli_disc", 0.33, 0.33, 0.18, 16), mint_mat, Vector3(0, 0.12, 0), Vector3.ONE, Vector3(90.0, 0.0, 0.0), true)
-			_add_mesh(root, _get_torus("lolli_swirl", 0.11, 0.22), cream_gloss, Vector3(0, 0.12, 0.07), Vector3.ONE, Vector3(90.0, 0.0, 0.0))
-			_add_mesh(root, _get_cylinder("lolli_stick", 0.036, 0.036, 0.40, 8), stick_mat, Vector3(0, -0.24, 0))
-		3: # Sky-Cloud Slime Creature
-			var blue_cloud_mat: StandardMaterial3D = _get_mat("cloud_blue", Color(0.36, 0.64, 0.88), 0.48, 0.0)
-			_add_mesh(root, _get_sphere("slime_sky_core", 0.34, 0.56), blue_cloud_mat, Vector3(0, -0.06, 0), Vector3(1.10, 0.90, 0.98), Vector3.ZERO, true)
-			_add_mesh(root, _get_sphere("slime_sky_ear_l", 0.16, 0.28), blue_cloud_mat, Vector3(-0.22, 0.16, 0.02))
-			_add_mesh(root, _get_sphere("slime_sky_ear_r", 0.16, 0.28), blue_cloud_mat, Vector3(0.22, 0.16, 0.02))
-			_add_slime_eyes(root, 0.30, -0.02, 0.12)
-		4: # Muted Lavender Cupcake
-			var lav_mat: StandardMaterial3D = _get_mat("cloud_lavender", Color(0.58, 0.36, 0.78), 0.40, 0.0)
-			var wrapper_mat: StandardMaterial3D = _get_mat("cloud_wrapper", Color(0.80, 0.58, 0.74), 0.48, 0.0)
-			var cherry_mat: StandardMaterial3D = _get_mat("cloud_cherry", Color(0.84, 0.22, 0.36), 0.22, 0.06)
-			_add_mesh(root, _get_cylinder("cupcake_base", 0.31, 0.22, 0.30, 12), wrapper_mat, Vector3(0, -0.18, 0), Vector3.ONE, Vector3.ZERO, true)
-			_add_mesh(root, _get_sphere("cupcake_frost", 0.31, 0.44), lav_mat, Vector3(0, 0.06, 0))
-			_add_mesh(root, _get_sphere("cupcake_top", 0.20, 0.28), lav_mat, Vector3(0, 0.22, 0))
-			_add_mesh(root, _get_sphere("cupcake_cherry", 0.09, 0.18), cherry_mat, Vector3(0, 0.38, 0))
-		_: # Warm Peach Wrapped Candy
-			var peach_mat: StandardMaterial3D = _get_mat("cloud_peach", Color(0.88, 0.52, 0.32), 0.24, 0.06)
-			var foil_peach: StandardMaterial3D = _get_mat("cloud_peach_foil", Color(0.88, 0.70, 0.48), 0.28, 0.28)
-			_add_mesh(root, _get_sphere("candy_core", 0.26, 0.52), peach_mat, Vector3.ZERO, Vector3(1.18, 0.90, 0.90), Vector3(0, 0, 22.0), true)
-			_add_mesh(root, _get_cylinder("candy_wrap_l", 0.15, 0.06, 0.22, 10), foil_peach, Vector3(-0.31, -0.12, 0), Vector3.ONE, Vector3(0, 0, 112.0))
-			_add_mesh(root, _get_cylinder("candy_wrap_r", 0.15, 0.06, 0.22, 10), foil_peach, Vector3(0.31, 0.12, 0), Vector3.ONE, Vector3(0, 0, -68.0))
+				_add_mesh(cc_pivot, lobe, pink_mat, puffs[i], Vector3.ONE * (1.1 if i == 0 else 0.86), Vector3(0.0, float(i) * 45.0, float(i) * 18.0), i == 0)
+
+		1: # Tilted Fluted Braided Marshmallow (Cream & Mint Twist)
+			var mallow_mat: Material = _get_candy_mat(
+				"cl_mallow_twist", Color(0.98, 0.94, 0.90), Color(0.86, 0.78, 0.82),
+				Color(1.0, 0.98, 1.0), 0.40, 0.0, 0.44, 0.35, 1.0, Color(0.46, 0.88, 0.76)
+			)
+			var mallow_m: ArrayMesh = _get_lathe_mesh("cl_mallow_lathe", [
+				Vector2(0.24, -0.28),
+				Vector2(0.28, -0.18),
+				Vector2(0.29, 0.0),
+				Vector2(0.28, 0.18),
+				Vector2(0.24, 0.28),
+			], 18, 0.08, 6.0)
+			_add_mesh(root, mallow_m, mallow_mat, Vector3.ZERO, Vector3.ONE, Vector3(12.0, -14.0, 22.0), true)
+
+		2: # Bright Aqua-Mint Spiral Swirl Lollipop
+			var lolli_mat: Material = _get_candy_mat(
+				"cl_lolli_aqua", Color(0.32, 0.92, 0.78), Color(0.14, 0.68, 0.62),
+				Color(0.82, 1.0, 0.96), 0.16, 0.06, 0.48, 0.25, 1.0, Color(0.98, 0.96, 0.94)
+			)
+			var bow_mat: StandardMaterial3D = _get_mat("cl_lolli_bow", Color(0.94, 0.44, 0.66), 0.28, 0.05)
+			_add_mesh(root, _get_cylinder("cl_lolli_disc", 0.34, 0.34, 0.17, 20), lolli_mat, Vector3(0.0, 0.12, 0.0), Vector3.ONE, Vector3(90.0, 0.0, 0.0), true)
+			_add_mesh(root, _get_torus("cl_lolli_ring", 0.055, 0.21), stick_mat, Vector3(0.0, 0.12, 0.07), Vector3.ONE, Vector3(90.0, 0.0, 0.0))
+			_add_mesh(root, _get_cylinder("cl_lolli_stick", 0.038, 0.038, 0.42, 8), stick_mat, Vector3(0.0, -0.24, 0.0))
+			_add_mesh(root, _get_sphere("cl_lolli_bow_k", 0.075, 0.13), bow_mat, Vector3(0.0, -0.18, 0.06))
+
+		3: # Golden 5-Pointed Beveled Sugar Star (Iconic Silhouette!)
+			var star_mat: Material = _get_candy_mat(
+				"cl_gold_star", Color(1.0, 0.92, 0.40), Color(0.92, 0.62, 0.16),
+				Color(1.0, 0.98, 0.80), 0.22, 0.14, 0.52, 0.70, 0.0, Color.WHITE, 0.16
+			)
+			var star_m: ArrayMesh = _get_star_mesh("cl_star_5pt", 0.42, 0.20, 0.20, 5)
+			_add_mesh(root, star_m, star_mat, Vector3(0.0, 0.01, 0.0), Vector3.ONE, Vector3(-6.0, 8.0, 0.0), true)
+
+		4: # Tilted Double-Layer French Macaron (Soft Lavender + Cream)
+			var mac_mat: Material = _get_candy_mat(
+				"cl_mac_lav", Color(0.76, 0.56, 0.96), Color(0.50, 0.28, 0.72),
+				Color(0.95, 0.88, 1.0), 0.24, 0.04, 0.44, 0.25
+			)
+			var cream_mat: StandardMaterial3D = _get_mat("cl_mac_cream", Color(0.98, 0.94, 0.86), 0.42, 0.0)
+			var mac := Node3D.new()
+			mac.rotation_degrees = Vector3(24.0, 12.0, -10.0)
+			root.add_child(mac)
+			_add_mesh(mac, _get_cylinder("cl_mac_top", 0.34, 0.38, 0.15, 20), mac_mat, Vector3(0.0, 0.12, 0.0), Vector3(1.0, 1.0, 0.96), Vector3.ZERO, true)
+			_add_mesh(mac, _get_cylinder("cl_mac_fill", 0.36, 0.36, 0.11, 20), cream_mat, Vector3.ZERO)
+			_add_mesh(mac, _get_cylinder("cl_mac_bot", 0.38, 0.34, 0.15, 20), mac_mat, Vector3(0.0, -0.12, 0.0), Vector3(1.0, 1.0, 0.96))
+
+		_: # 5: Twisted Butterfly-Wing Bonbon Candy (Warm Peach-Apricot)
+			var core_mat: Material = _get_candy_mat(
+				"cl_peach_core", Color(1.0, 0.64, 0.40), Color(0.84, 0.38, 0.16),
+				Color(1.0, 0.90, 0.78), 0.18, 0.06, 0.48, 0.35
+			)
+			var foil_mat: Material = _get_candy_mat(
+				"cl_peach_foil", Color(0.98, 0.82, 0.54), Color(0.82, 0.58, 0.28),
+				Color(1.0, 0.96, 0.84), 0.22, 0.38, 0.50
+			)
+			var bonbon := Node3D.new()
+			bonbon.rotation_degrees = Vector3(8.0, 0.0, 22.0)
+			root.add_child(bonbon)
+			_add_mesh(bonbon, _get_sphere("cl_bon_core", 0.25, 0.46), core_mat, Vector3.ZERO, Vector3(1.22, 0.92, 0.92), Vector3.ZERO, true)
+			var wing_m: ArrayMesh = _get_wrap_wing_mesh("cl_bon_wing")
+			_add_mesh(bonbon, wing_m, foil_mat, Vector3(-0.24, 0.0, 0.0), Vector3.ONE, Vector3(0.0, 0.0, 90.0))
+			_add_mesh(bonbon, wing_m, foil_mat, Vector3(0.24, 0.0, 0.0), Vector3.ONE, Vector3(0.0, 0.0, -90.0))
 
 
 # ---------------------------------------------------------------------------
-# Cute 3D Candy Slime Facial Features
+# Cute 3D Candy Helper Eyes (Kept for backward helper compatibility)
 # ---------------------------------------------------------------------------
 func _add_slime_eyes(root: Node3D, z_pos: float, y_pos: float, spread: float) -> void:
 	var sclera_mat: StandardMaterial3D = _get_mat("slime_sclera", Color(0.95, 0.95, 0.97), 0.20, 0.0)

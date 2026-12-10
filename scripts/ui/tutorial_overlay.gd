@@ -182,23 +182,23 @@ func _build_ui() -> void:
 	_step_pill = Label.new()
 	_step_pill.add_theme_color_override("font_color", Color(1.0, 0.88, 0.44))
 	_step_pill.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.06, 0.95))
-	_step_pill.add_theme_constant_override("outline_size", 3)
-	_step_pill.add_theme_font_size_override("font_size", 18)
+	_step_pill.add_theme_constant_override("outline_size", 4)
+	_step_pill.add_theme_font_size_override("font_size", 24)
 	head_txt.add_child(_step_pill)
 
 	_title_label = Label.new()
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_label.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.06, 0.95))
-	_title_label.add_theme_constant_override("outline_size", 4)
-	_title_label.add_theme_font_size_override("font_size", 30)
+	_title_label.add_theme_constant_override("outline_size", 5)
+	_title_label.add_theme_font_size_override("font_size", 36)
 	head_txt.add_child(_title_label)
 
 	_body_label = Label.new()
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body_label.add_theme_color_override("font_color", Color(0.97, 0.94, 0.99))
 	_body_label.add_theme_color_override("font_outline_color", Color(0.06, 0.02, 0.05, 0.92))
-	_body_label.add_theme_constant_override("outline_size", 3)
-	_body_label.add_theme_font_size_override("font_size", 22)
+	_body_label.add_theme_constant_override("outline_size", 4)
+	_body_label.add_theme_font_size_override("font_size", 28)
 	vbox.add_child(_body_label)
 
 	_showcase_scroll = ScrollContainer.new()
@@ -220,9 +220,9 @@ func _build_ui() -> void:
 
 	_skip_btn = Button.new()
 	_skip_btn.text = "Saltar guía"
-	_skip_btn.custom_minimum_size = Vector2(200, 58)
-	_skip_btn.add_theme_font_size_override("font_size", 20)
-	ThemeStyler.apply_button_theme(_skip_btn, Color(0.32, 0.24, 0.36), Color(0.42, 0.32, 0.48), 16)
+	_skip_btn.custom_minimum_size = Vector2(230, 74)
+	_skip_btn.add_theme_font_size_override("font_size", 25)
+	ThemeStyler.apply_button_theme(_skip_btn, Color(0.32, 0.24, 0.36), Color(0.42, 0.32, 0.48), 18)
 	_skip_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		close_tutorial()
@@ -236,8 +236,8 @@ func _build_ui() -> void:
 
 	_next_btn = Button.new()
 	_next_btn.text = "Siguiente >"
-	_next_btn.custom_minimum_size = Vector2(270, 62)
-	_next_btn.add_theme_font_size_override("font_size", 23)
+	_next_btn.custom_minimum_size = Vector2(310, 78)
+	_next_btn.add_theme_font_size_override("font_size", 28)
 	ThemeStyler.apply_button_theme(_next_btn, Color(0.20, 0.66, 0.44), Color(0.28, 0.78, 0.54), 18, Color(0.98, 0.88, 0.44))
 	_next_btn.pressed.connect(_on_next_pressed)
 	btns.add_child(_next_btn)
@@ -258,6 +258,8 @@ func _build_ui() -> void:
 
 func _populate_booster_showcase() -> void:
 	for item: Dictionary in EconomyManager.BOOSTER_CATALOG:
+		if bool(item.get("dock_only_when_owned", false)):
+			continue
 		var bid: String = str(item["id"])
 		var tip: String = ""
 		match bid:

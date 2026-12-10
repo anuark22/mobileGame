@@ -19,6 +19,10 @@ var _bg_textures: Dictionary = {}
 var _elapsed: float = 0.0
 var _active_world_index: int = -1
 var _active_bg_path: String = ""
+var _camera_base_pos: Vector3 = Vector3(0.0, 0.2, 13.3)
+var _shake_time: float = 0.0
+var _shake_duration: float = 0.0
+var _shake_intensity: float = 0.0
 
 
 func _ready() -> void:
@@ -43,6 +47,8 @@ func _ready() -> void:
 	hud.connect("tutorial_replay_requested", _begin_interactive_tutorial)
 	board_view.booster_mode_changed.connect(_on_booster_mode_changed)
 	board_view.board_geometry_changed.connect(_on_viewport_size_changed)
+	board_view.screen_shake_requested.connect(shake_camera)
+	board_view.special_discovered.connect(_on_special_discovered)
 
 	if _catalog.load_all():
 		hud.call("set_catalog", _catalog)
@@ -66,9 +72,20 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	_elapsed += delta
+	if _shake_time > 0.0 and camera != null:
+		_shake_time = maxf(0.0, _shake_time - delta)
+		if _shake_time <= 0.0:
+			camera.position = _camera_base_pos
+		else:
+			var t_norm: float = _shake_time / maxf(_shake_duration, 0.001)
+			var amp: float = _shake_intensity * t_norm
+			var ox: float = sin(_elapsed * 62.0) * amp
+			var oy: float = cos(_elapsed * 74.0) * amp * 0.8
+			camera.position = _camera_base_pos + Vector3(ox, oy, 0.0)
+
 	if _decor_props.is_empty():
 		return
-	_elapsed += delta
 	for i: int in range(_decor_props.size()):
 		var prop: Node3D = _decor_props[i]
 		if prop != null:
@@ -223,18 +240,18 @@ func _on_viewport_size_changed() -> void:
 	var tan_half: float = tan(deg_to_rad(camera.fov * 0.5))
 	var cols: int = maxi(board_view.model.cols, 5)
 	var rows: int = maxi(board_view.model.rows, 5)
-	var bw: float = float(cols) * BoardView3D.CELL_SIZE + 1.05
-	var bh: float = float(rows) * BoardView3D.CELL_SIZE + 1.05
+	var bw: float = float(cols) * BoardView3D.CELL_SIZE + 0.56
+	var bh: float = float(rows) * BoardView3D.CELL_SIZE + 0.56
 
-	var margins: Dictionary = {"top": 250.0, "bottom": 210.0}
+	var margins: Dictionary = {"top": 280.0, "bottom": 250.0}
 	if hud != null:
 		var m_var: Variant = hud.call("get_safe_board_margins")
 		if m_var is Dictionary:
 			margins = m_var as Dictionary
-	var safe_top: float = float(margins.get("top", 250.0))
-	var safe_bot: float = float(margins.get("bottom", 210.0))
-	var avail_h: float = maxf(vp_size.y - safe_top - safe_bot, vp_size.y * 0.36)
-	var avail_w: float = vp_size.x * 0.90
+	var safe_top: float = float(margins.get("top", 280.0))
+	var safe_bot: float = float(margins.get("bottom", 250.0))
+	var avail_h: float = maxf(vp_size.y - safe_top - safe_bot, vp_size.y * 0.34)
+	var avail_w: float = vp_size.x * 0.96
 
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	var d_h: float = (bh * vp_size.y / avail_h) / (2.0 * tan_half)
@@ -244,14 +261,28 @@ func _on_viewport_size_changed() -> void:
 	var target_center_y_px: float = safe_top + avail_h * 0.5
 	var delta_px: float = target_center_y_px - vp_size.y * 0.5
 	camera.position = Vector3(0.0, (delta_px / vp_size.y) * vis_h, cam_z)
+	_camera_base_pos = camera.position
 
 	if _bg_quad != null:
-		var dist_bg: float = camera.position.z - _bg_quad.position.z
+		var dist_bg: float = _camera_base_pos.z - _bg_quad.position.z
 		var q_vis_h: float = 2.0 * dist_bg * tan_half
 		var q_vis_w: float = q_vis_h * aspect
 		var cover_scale: float = maxf(q_vis_w / 0.5625, q_vis_h) * 1.04
-		_bg_quad.position.y = camera.position.y
+		_bg_quad.position.y = _camera_base_pos.y
 		_bg_quad.scale = Vector3(cover_scale, cover_scale, 1.0)
+
+
+func shake_camera(intensity: float, duration: float = 0.26) -> void:
+	_shake_intensity = maxf(_shake_intensity, intensity)
+	_shake_duration = maxf(_shake_duration, duration)
+	_shake_time = _shake_duration
+
+
+func _on_special_discovered(category: String, cell: Vector2i) -> void:
+	if hud == null:
+		return
+	var screen_pt: Vector2 = board_view.world_cell_to_screen(cell)
+	hud.call("show_special_discovery", category, screen_pt)
 
 
 func _on_restart_requested() -> void:

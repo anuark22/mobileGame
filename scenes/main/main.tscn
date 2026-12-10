@@ -97,10 +97,10 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 62
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 32
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 46
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 16
 
 [node name="VBoxContainer" type="VBoxContainer" parent="HUD/MarginContainer"]
 layout_mode = 2
@@ -127,7 +127,7 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="MapThumbButton" type="Button" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox"]
-custom_minimum_size = Vector2(96, 118)
+custom_minimum_size = Vector2(134, 152)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_alt")
 
@@ -156,32 +156,32 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -24.0
+offset_top = -36.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.94, 0.78, 1)
 theme_override_colors/font_outline_color = Color(0.1, 0.05, 0.04, 0.95)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 16
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 27
 text = "MAPA"
 horizontal_alignment = 1
 
 [node name="InfoBox" type="VBoxContainer" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 7
+theme_override_constants/separation = 8
 
 [node name="HeaderRow" type="HBoxContainer" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 10
 
 [node name="LevelLabel" type="Label" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/HeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.04, 0.94)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 22
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 33
 text = "Frutalandia · Nv.1 — Huerto Fresco"
 clip_text = true
 
@@ -189,14 +189,14 @@ clip_text = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.65, 0.94, 0.72, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.04, 0.94)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 18
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 28
 text = "Normal"
 
 [node name="ScoreProgress" type="ProgressBar" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox"]
-custom_minimum_size = Vector2(0, 22)
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
-max_value = 1350.0
+max_value = 2800.0
 show_percentage = false
 
 [node name="StatsRow" type="HBoxContainer" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox"]
@@ -207,9 +207,9 @@ theme_override_constants/separation = 10
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.04, 0.94)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 24
-text = "0 / 1350"
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 35
+text = "0 / 2800"
 
 [node name="BlockerPill" type="PanelContainer" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow"]
 visible = false
@@ -217,17 +217,17 @@ layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow/BlockerPill"]
 layout_mode = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_bottom = 4
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_bottom = 5
 
 [node name="BlockerLabel" type="Label" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow/BlockerPill/Margin"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.92, 0.98, 1)
 theme_override_colors/font_outline_color = Color(0.06, 0.03, 0.05, 0.95)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 20
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 28
 text = "Hielo: 0"
 
 [node name="MovesPill" type="PanelContainer" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow"]
@@ -235,35 +235,35 @@ layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow/MovesPill"]
 layout_mode = 2
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_right = 10
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_bottom = 4
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_bottom = 5
 
 [node name="MovesLabel" type="Label" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow/MovesPill/Margin"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.04, 0.95)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 22
-text = "MOVS: 20"
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 33
+text = "MOVS: 26"
 
 [node name="CoinsPill" type="PanelContainer" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow"]
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow/CoinsPill"]
 layout_mode = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_right = 6
-theme_override_constants/margin_top = 3
-theme_override_constants/margin_bottom = 3
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_bottom = 4
 
 [node name="HBox" type="HBoxContainer" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow/CoinsPill/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 
 [node name="CoinIcon" type="TextureRect" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow/CoinsPill/Margin/HBox"]
-custom_minimum_size = Vector2(26, 26)
+custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 texture = ExtResource("4_coin")
 expand_mode = 1
@@ -273,18 +273,18 @@ stretch_mode = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.88, 0.45, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.04, 0.95)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 22
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 32
 text = "120"
 
 [node name="AddCoinsBtn" type="Button" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox/InfoBox/StatsRow/CoinsPill/Margin/HBox"]
-custom_minimum_size = Vector2(32, 32)
+custom_minimum_size = Vector2(54, 54)
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 34
 text = "+"
 
 [node name="SettingsButton" type="Button" parent="HUD/MarginContainer/VBoxContainer/TopBarCenter/TopBar/Margin/HBox"]
-custom_minimum_size = Vector2(76, 76)
+custom_minimum_size = Vector2(116, 122)
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
@@ -302,7 +302,9 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.9, 0.45, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.04, 0.94)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 30
 text = "Toca un caramelo..."
 horizontal_alignment = 1
 autowrap_mode = 2
@@ -315,7 +317,7 @@ mouse_filter = 2
 [node name="FpsLabel" type="Label" parent="HUD/MarginContainer/VBoxContainer/SubBar"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.82, 0.96, 0.72, 0.9)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 26
 text = "60 FPS"
 horizontal_alignment = 2
 
@@ -323,7 +325,9 @@ horizontal_alignment = 2
 visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.28, 1)
-theme_override_font_sizes/font_size = 38
+theme_override_colors/font_outline_color = Color(0.12, 0.04, 0.06, 0.95)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 54
 text = "COMBO x2!"
 horizontal_alignment = 1
 
@@ -387,7 +391,9 @@ theme_override_constants/separation = 16
 
 [node name="EndTitleLabel" type="Label" parent="HUD/EndOverlay/CenterContainer/Panel/Margin/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 34
+theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.05, 0.95)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 52
 text = "¡NIVEL COMPLETADO!"
 horizontal_alignment = 1
 autowrap_mode = 3
@@ -395,14 +401,18 @@ autowrap_mode = 3
 [node name="EndStarsLabel" type="Label" parent="HUD/EndOverlay/CenterContainer/Panel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
-theme_override_font_sizes/font_size = 48
+theme_override_colors/font_outline_color = Color(0.14, 0.06, 0.02, 0.95)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 72
 text = "★ ★ ★"
 horizontal_alignment = 1
 
 [node name="EndScoreLabel" type="Label" parent="HUD/EndOverlay/CenterContainer/Panel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.92, 1, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_colors/font_outline_color = Color(0.06, 0.03, 0.05, 0.95)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 36
 text = "Puntaje final: 1500"
 horizontal_alignment = 1
 autowrap_mode = 3
@@ -410,28 +420,30 @@ autowrap_mode = 3
 [node name="EndCoinsLabel" type="Label" parent="HUD/EndOverlay/CenterContainer/Panel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.4, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_colors/font_outline_color = Color(0.10, 0.04, 0.02, 0.95)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 33
 text = "+80 Monedas Caramelo"
 horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="NextLevelButton" type="Button" parent="HUD/EndOverlay/CenterContainer/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 68)
+custom_minimum_size = Vector2(0, 98)
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 38
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
 text = "Siguiente Nivel"
 
 [node name="RestartButton" type="Button" parent="HUD/EndOverlay/CenterContainer/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 64)
+custom_minimum_size = Vector2(0, 94)
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 36
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
 text = "Reintentar"
 
 [node name="EndMapButton" type="Button" parent="HUD/EndOverlay/CenterContainer/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 62)
+custom_minimum_size = Vector2(0, 92)
 layout_mode = 2
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 34
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_alt")
 text = "Mapa de Mundos"

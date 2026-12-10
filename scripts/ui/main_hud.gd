@@ -70,6 +70,23 @@ var _booster_pills: Dictionary = {}
 var _booster_icons: Dictionary = {}
 var _shop_dock_btn: Button
 var _shop_dock_icon: TextureRect
+var _shop_dock_lbl: Label
+var _dock_scroll: ScrollContainer
+var _dock_left_btn: Button
+var _dock_right_btn: Button
+var _dock_drag_active: bool = false
+var _dock_drag_start_x: float = 0.0
+var _dock_drag_start_scroll: int = 0
+var _dock_only_when_owned: Dictionary = {}
+var _special_tip_overlay: ColorRect
+var _special_tip_ring: Panel
+var _special_tip_panel: PanelContainer
+var _special_tip_icon: TextureRect
+var _special_tip_title: Label
+var _special_tip_body: Label
+var _special_tip_combo: Label
+var _special_tip_btn: Button
+var _special_tip_category: String = ""
 var _tutorial_active: bool = false
 
 var _catalog: WorldCatalog
@@ -162,7 +179,11 @@ func set_active_booster_mode(booster_id: String) -> void:
 		booster_hint_label.visible = false
 	else:
 		var info: Dictionary = EconomyManager.get_booster_info(booster_id)
-		booster_hint_label.text = "Toca un caramelo para usar %s (toca el botón otra vez para cancelar)" % str(info.get("name", booster_id))
+		var bname: String = str(info.get("name", booster_id))
+		if bool(info.get("dock_only_when_owned", false)):
+			booster_hint_label.text = "Toca un caramelo para transformarlo en %s (toca de nuevo para cancelar)" % bname
+		else:
+			booster_hint_label.text = "Toca un caramelo para usar %s (toca el botón otra vez para cancelar)" % bname
 		booster_hint_label.visible = true
 	_refresh_booster_dock()
 
@@ -203,6 +224,10 @@ func apply_world_theme(world_data: Dictionary) -> void:
 
 	if _shop_dock_btn != null:
 		ThemeStyler.apply_button_theme(_shop_dock_btn, Color(0.76, 0.48, 0.14), Color(0.88, 0.58, 0.22), 18, Color(0.98, 0.84, 0.48))
+	if _dock_left_btn != null:
+		ThemeStyler.apply_button_theme(_dock_left_btn, btn_bg, btn_hover, 16, border)
+	if _dock_right_btn != null:
+		ThemeStyler.apply_button_theme(_dock_right_btn, btn_bg, btn_hover, 16, border)
 
 	if _settings_modal != null:
 		_settings_modal.call("apply_theme", hud_palette, theme_id)
@@ -220,6 +245,9 @@ func apply_world_theme(world_data: Dictionary) -> void:
 		_exit_panel.add_theme_stylebox_override("panel", ThemeStyler.make_fantasy_modal_box(theme_id, panel_bg, border))
 		ThemeStyler.apply_button_theme(_exit_confirm_btn, Color(0.70, 0.18, 0.24), Color(0.86, 0.26, 0.32), 16)
 		ThemeStyler.apply_button_theme(_exit_cancel_btn, btn_bg, btn_hover, 16)
+	if _special_tip_panel != null:
+		_special_tip_panel.add_theme_stylebox_override("panel", ThemeStyler.make_fantasy_modal_box(theme_id, panel_bg, border))
+		ThemeStyler.apply_button_theme(_special_tip_btn, Color(0.18, 0.64, 0.40), Color(0.28, 0.76, 0.50), 16, Color(0.84, 0.98, 0.76))
 
 
 func get_admin_console() -> AdminConsole:
@@ -248,6 +276,7 @@ func is_any_modal_open() -> bool:
 	return (
 		end_overlay.visible
 		or (_exit_overlay != null and _exit_overlay.visible)
+		or (_special_tip_overlay != null and _special_tip_overlay.visible)
 		or (_world_map != null and _world_map.visible)
 		or (_shop_modal != null and _shop_modal.visible)
 		or (_settings_modal != null and _settings_modal.visible)
@@ -293,6 +322,15 @@ func get_safe_board_margins() -> Dictionary:
 	return {"top": top_px, "bottom": bot_px}
 
 
+func _get_visible_dock_count() -> int:
+	var vis: int = 1 if _shop_dock_btn != null else 0
+	for bid: String in _booster_buttons.keys():
+		var b: Button = _booster_buttons[bid] as Button
+		if b != null and b.visible:
+			vis += 1
+	return maxi(vis, 5)
+
+
 func _apply_responsive_layout() -> void:
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	if OS.has_feature("mobile") and root_margin != null:
@@ -300,13 +338,26 @@ func _apply_responsive_layout() -> void:
 		var safe: Rect2i = DisplayServer.get_display_safe_area()
 		var top_inset: float = clampf(float(safe.position.y) * (vp.y / maxf(float(scr.y), 1.0)), 0.0, 140.0)
 		root_margin.add_theme_constant_override("margin_top", int(maxf(62.0, top_inset + 46.0)))
-	var m: Dictionary = ResponsiveLayout.compute(vp)
+	var vis_dock: int = _get_visible_dock_count()
+	var m: Dictionary = ResponsiveLayout.compute(vp, vis_dock)
 	var bar_w: float = float(m["hud_bar_width"])
 	if top_bar != null:
 		top_bar.custom_minimum_size.x = bar_w
 
 	var btn_sz := Vector2(float(m["dock_btn_w"]), float(m["dock_btn_h"]))
 	var icon_sz := Vector2(float(m["dock_icon_sz"]), float(m["dock_icon_sz"]))
+	var has_scroll: bool = bool(m.get("dock_has_scroll", false))
+	if _dock_left_btn != null:
+		_dock_left_btn.visible = has_scroll
+		_dock_left_btn.custom_minimum_size = Vector2(54.0, btn_sz.y)
+	if _dock_right_btn != null:
+		_dock_right_btn.visible = has_scroll
+		_dock_right_btn.custom_minimum_size = Vector2(54.0, btn_sz.y)
+	if _dock_scroll != null:
+		var slots_w: float = btn_sz.x * 5.0 + 40.0
+		var scroll_w: float = slots_w if not has_scroll else minf(slots_w, bar_w - 224.0)
+		_dock_scroll.custom_minimum_size = Vector2(scroll_w, btn_sz.y + 8.0)
+
 	for bid: String in _booster_buttons.keys():
 		var b: Button = _booster_buttons[bid] as Button
 		if b != null:
@@ -318,12 +369,16 @@ func _apply_responsive_layout() -> void:
 		_shop_dock_btn.custom_minimum_size = btn_sz
 	if _shop_dock_icon != null:
 		_shop_dock_icon.custom_minimum_size = icon_sz
+	if _shop_dock_lbl != null:
+		_shop_dock_lbl.add_theme_font_size_override("font_size", 28 if not has_scroll else 25)
 
 	var mw: float = float(m["modal_w"])
 	if end_panel != null:
-		end_panel.custom_minimum_size.x = minf(mw, 780.0)
+		end_panel.custom_minimum_size.x = mw
 	if _exit_panel != null:
-		_exit_panel.custom_minimum_size.x = minf(mw, 740.0)
+		_exit_panel.custom_minimum_size.x = minf(mw, 840.0)
+	if _special_tip_panel != null:
+		_special_tip_panel.custom_minimum_size.x = minf(mw, 860.0)
 
 
 ## Handles Android Back button / PC Escape gracefully through open UI layers.
@@ -332,6 +387,10 @@ func handle_back_action() -> void:
 		AudioManager.play_sfx("click")
 		_tutorial_overlay.close_tutorial()
 		_tutorial_overlay.tutorial_skipped.emit()
+		return
+	if _special_tip_overlay != null and _special_tip_overlay.visible:
+		AudioManager.play_sfx("click")
+		_close_special_discovery()
 		return
 	if _exit_overlay != null and _exit_overlay.visible:
 		_exit_overlay.visible = false
@@ -352,6 +411,47 @@ func handle_back_action() -> void:
 
 
 func _build_bottom_dock() -> void:
+	# Wrap DockHBox in a touch-friendly horizontal carousel slider + left/right scroll buttons
+	var dock_margin: MarginContainer = dock_hbox.get_parent() as MarginContainer
+	if dock_margin != null and _dock_scroll == null:
+		var carousel := HBoxContainer.new()
+		carousel.name = "DockCarousel"
+		carousel.add_theme_constant_override("separation", 6)
+
+		_dock_left_btn = Button.new()
+		_dock_left_btn.text = "◀"
+		_dock_left_btn.custom_minimum_size = Vector2(54, 134)
+		_dock_left_btn.add_theme_font_size_override("font_size", 28)
+		_dock_left_btn.visible = false
+		_dock_left_btn.pressed.connect(func() -> void:
+			AudioManager.play_sfx("click")
+			_scroll_dock_by(-260)
+		)
+		carousel.add_child(_dock_left_btn)
+
+		_dock_scroll = ScrollContainer.new()
+		_dock_scroll.name = "DockScroll"
+		_dock_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_dock_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+		_dock_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_dock_scroll.gui_input.connect(_on_dock_scroll_gui_input)
+		carousel.add_child(_dock_scroll)
+
+		dock_margin.remove_child(dock_hbox)
+		_dock_scroll.add_child(dock_hbox)
+		dock_margin.add_child(carousel)
+
+		_dock_right_btn = Button.new()
+		_dock_right_btn.text = "▶"
+		_dock_right_btn.custom_minimum_size = Vector2(54, 134)
+		_dock_right_btn.add_theme_font_size_override("font_size", 28)
+		_dock_right_btn.visible = false
+		_dock_right_btn.pressed.connect(func() -> void:
+			AudioManager.play_sfx("click")
+			_scroll_dock_by(260)
+		)
+		carousel.add_child(_dock_right_btn)
+
 	for item: Dictionary in EconomyManager.BOOSTER_CATALOG:
 		var bid: String = str(item["id"])
 		var btn := Button.new()
@@ -411,6 +511,7 @@ func _build_bottom_dock() -> void:
 		_booster_badges[bid] = badge
 		_booster_pills[bid] = badge_pill
 		_booster_icons[bid] = icon
+		_dock_only_when_owned[bid] = bool(item.get("dock_only_when_owned", false))
 
 	_shop_dock_btn = Button.new()
 	_shop_dock_btn.custom_minimum_size = Vector2(174, 134)
@@ -439,12 +540,61 @@ func _build_bottom_dock() -> void:
 	s_lbl.add_theme_constant_override("outline_size", 4)
 	s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sv.add_child(s_lbl)
+	_shop_dock_lbl = s_lbl
 
 	_shop_dock_btn.pressed.connect(_on_shop_pressed)
 	dock_hbox.add_child(_shop_dock_btn)
 
 
+func _scroll_dock_by(delta_px: int) -> void:
+	if _dock_scroll == null:
+		return
+	var hbar: HScrollBar = _dock_scroll.get_h_scroll_bar()
+	var max_val: int = int(maxf(0.0, hbar.max_value - hbar.page)) if hbar != null else 600
+	var target: int = clampi(_dock_scroll.scroll_horizontal + delta_px, 0, max_val)
+	var tw: Tween = _dock_scroll.create_tween()
+	tw.tween_property(_dock_scroll, "scroll_horizontal", target, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _on_dock_scroll_gui_input(event: InputEvent) -> void:
+	if _dock_scroll == null:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_LEFT:
+			_scroll_dock_by(-160)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN or mb.button_index == MOUSE_BUTTON_WHEEL_RIGHT:
+			_scroll_dock_by(160)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_dock_drag_active = mb.pressed
+			_dock_drag_start_x = mb.position.x
+			_dock_drag_start_scroll = _dock_scroll.scroll_horizontal
+	elif event is InputEventMouseMotion and _dock_drag_active:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		_dock_scroll.scroll_horizontal = maxi(0, _dock_drag_start_scroll - int(mm.position.x - _dock_drag_start_x))
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		_dock_drag_active = st.pressed
+		_dock_drag_start_x = st.position.x
+		_dock_drag_start_scroll = _dock_scroll.scroll_horizontal
+	elif event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event as InputEventScreenDrag
+		_dock_scroll.scroll_horizontal = maxi(0, _dock_drag_start_scroll - int(sd.position.x - _dock_drag_start_x))
+
+
 func _refresh_booster_dock() -> void:
+	for item: Dictionary in EconomyManager.BOOSTER_CATALOG:
+		var bid: String = str(item["id"])
+		var cnt: int = EconomyManager.get_booster_count(bid)
+		var only_owned: bool = bool(_dock_only_when_owned.get(bid, false))
+		var btn: Button = _booster_buttons.get(bid, null) as Button
+		if btn != null:
+			btn.visible = (not only_owned) or (cnt > 0) or (_active_booster_mode == bid)
+
+	var vis_dock: int = _get_visible_dock_count()
+	var count_sz: int = 33
+	var buy_sz: int = 23
+
 	for item: Dictionary in EconomyManager.BOOSTER_CATALOG:
 		var bid: String = str(item["id"])
 		var cnt: int = EconomyManager.get_booster_count(bid)
@@ -454,11 +604,11 @@ func _refresh_booster_dock() -> void:
 		if badge != null:
 			if cnt > 0:
 				badge.text = "x%d" % cnt
-				badge.add_theme_font_size_override("font_size", 25)
+				badge.add_theme_font_size_override("font_size", count_sz)
 				badge.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
 			else:
-				badge.text = "+ Comprar"
-				badge.add_theme_font_size_override("font_size", 18)
+				badge.text = "Comprar"
+				badge.add_theme_font_size_override("font_size", buy_sz)
 				badge.add_theme_color_override("font_color", Color(1.0, 0.72, 0.36))
 		if pill != null:
 			var pill_border: Color = Color(0.95, 0.80, 0.38) if cnt > 0 else Color(0.84, 0.54, 0.28)
@@ -468,6 +618,9 @@ func _refresh_booster_dock() -> void:
 			var bg: Color = Color(0.24, 0.58, 0.38) if is_active else Color(0.24, 0.17, 0.30)
 			var border: Color = Color(0.98, 0.88, 0.38) if is_active else Color(0.84, 0.66, 0.44)
 			ThemeStyler.apply_button_theme(btn, bg, bg.lightened(0.15), 18, border)
+
+	if is_inside_tree():
+		_apply_responsive_layout()
 
 
 func _build_overlays() -> void:
@@ -522,6 +675,177 @@ func _build_overlays() -> void:
 
 	_build_exit_confirm_modal()
 	_exit_overlay.visibility_changed.connect(_emit_ui_blocking)
+	_build_special_discovery_modal()
+	_special_tip_overlay.visibility_changed.connect(_emit_ui_blocking)
+
+
+func _build_special_discovery_modal() -> void:
+	_special_tip_overlay = ColorRect.new()
+	_special_tip_overlay.name = "SpecialDiscoveryOverlay"
+	ThemeStyler.make_full_rect(_special_tip_overlay)
+	_special_tip_overlay.color = Color(0.02, 0.01, 0.05, 0.64)
+	ThemeStyler.bind_backdrop_close(_special_tip_overlay, func() -> void:
+		AudioManager.play_sfx("click")
+		_close_special_discovery()
+	)
+	_special_tip_overlay.visible = false
+	add_child(_special_tip_overlay)
+
+	_special_tip_ring = Panel.new()
+	_special_tip_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_special_tip_ring.custom_minimum_size = Vector2(128, 128)
+	_special_tip_ring.size = Vector2(128, 128)
+	var ring_sb := StyleBoxFlat.new()
+	ring_sb.bg_color = Color(1.0, 0.94, 0.55, 0.12)
+	ring_sb.border_color = Color(1.0, 0.88, 0.34, 0.98)
+	ring_sb.set_border_width_all(6)
+	ring_sb.set_corner_radius_all(64)
+	ring_sb.shadow_color = Color(1.0, 0.82, 0.25, 0.55)
+	ring_sb.shadow_size = 18
+	_special_tip_ring.add_theme_stylebox_override("panel", ring_sb)
+	_special_tip_overlay.add_child(_special_tip_ring)
+
+	_special_tip_panel = PanelContainer.new()
+	_special_tip_panel.custom_minimum_size = Vector2(760, 0)
+	_special_tip_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_special_tip_overlay.add_child(_special_tip_panel)
+
+	var pm := MarginContainer.new()
+	pm.add_theme_constant_override("margin_left", 8)
+	pm.add_theme_constant_override("margin_right", 8)
+	pm.add_theme_constant_override("margin_top", 6)
+	pm.add_theme_constant_override("margin_bottom", 6)
+	_special_tip_panel.add_child(pm)
+
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 12)
+	pm.add_child(pv)
+
+	var top_h := HBoxContainer.new()
+	top_h.add_theme_constant_override("separation", 16)
+	pv.add_child(top_h)
+
+	_special_tip_icon = TextureRect.new()
+	_special_tip_icon.custom_minimum_size = Vector2(82, 82)
+	_special_tip_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_special_tip_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	top_h.add_child(_special_tip_icon)
+
+	var title_v := VBoxContainer.new()
+	title_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_v.add_theme_constant_override("separation", 4)
+	top_h.add_child(title_v)
+
+	var tag_lbl := Label.new()
+	tag_lbl.text = "¡NUEVA FICHA ESPECIAL!"
+	tag_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.40))
+	tag_lbl.add_theme_font_size_override("font_size", 28)
+	title_v.add_child(tag_lbl)
+
+	_special_tip_title = Label.new()
+	_special_tip_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_special_tip_title.add_theme_font_size_override("font_size", 42)
+	title_v.add_child(_special_tip_title)
+
+	_special_tip_body = Label.new()
+	_special_tip_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_special_tip_body.add_theme_color_override("font_color", Color(0.97, 0.94, 0.99))
+	_special_tip_body.add_theme_font_size_override("font_size", 32)
+	pv.add_child(_special_tip_body)
+
+	_special_tip_combo = Label.new()
+	_special_tip_combo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_special_tip_combo.add_theme_color_override("font_color", Color(0.68, 0.96, 0.78))
+	_special_tip_combo.add_theme_font_size_override("font_size", 28)
+	pv.add_child(_special_tip_combo)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_END
+	pv.add_child(btn_row)
+
+	_special_tip_btn = Button.new()
+	_special_tip_btn.text = "¡Entendido!"
+	_special_tip_btn.custom_minimum_size = Vector2(330, 88)
+	_special_tip_btn.add_theme_font_size_override("font_size", 34)
+	_special_tip_btn.pressed.connect(func() -> void:
+		AudioManager.play_sfx("click")
+		_close_special_discovery()
+	)
+	btn_row.add_child(_special_tip_btn)
+
+
+func show_special_discovery(category: String, screen_pos: Vector2) -> void:
+	if _special_tip_overlay == null or category == "" or ProgressManager.has_seen_special(category):
+		return
+	if (_tutorial_overlay != null and _tutorial_overlay.visible) or is_any_modal_open():
+		return
+
+	_special_tip_category = category
+	match category:
+		"striped":
+			_special_tip_icon.texture = load("res://assets/ui/icon_special_striped.svg") as Texture2D
+			_special_tip_title.text = "Caramelo Rayado"
+			_special_tip_body.text = "Al unir 4 caramelos en línea creas una ficha rayada.\n¡Cuando explota, barre toda una fila o columna completa!"
+			_special_tip_combo.text = "Tip Combo: Júntalo con otro Rayado o Bomba 3x3 para multiplicar su área."
+		"wrapped":
+			_special_tip_icon.texture = load("res://assets/ui/icon_special_wrapped.svg") as Texture2D
+			_special_tip_title.text = "Caramelo Bomba 3x3"
+			_special_tip_body.text = "Al unir en forma L o T forjas esta bomba envuelta.\n¡Explota con gran fuerza sacudiendo el tablero y rompiendo bloques en 3x3!"
+			_special_tip_combo.text = "Tip Combo: Combínala con otra Bomba 3x3 para una mega explosión 5x5."
+		"color_bomb":
+			_special_tip_icon.texture = load("res://assets/ui/icon_special_rainbow.svg") as Texture2D
+			_special_tip_title.text = "Esfera Arcoíris"
+			_special_tip_body.text = "Al unir 5 caramelos en línea creas esta esfera mágica.\nDeslízala hacia cualquier caramelo para destruir todos los de su tipo."
+			_special_tip_combo.text = "Tip Combo: ¡Únela con un Rayado, Bomba 3x3 u otra Esfera Arcoíris!"
+		_:
+			return
+
+	_special_tip_overlay.visible = true
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	if screen_pos.x > 10.0 and screen_pos.y > 10.0:
+		_special_tip_ring.visible = true
+		_special_tip_ring.position = screen_pos - (_special_tip_ring.size * 0.5)
+	else:
+		_special_tip_ring.visible = false
+
+	_place_special_tip_card(vp, screen_pos)
+	var anim_cb := func() -> void:
+		if not is_instance_valid(_special_tip_panel) or not _special_tip_overlay.visible:
+			return
+		_place_special_tip_card(get_viewport().get_visible_rect().size, screen_pos)
+		_special_tip_panel.pivot_offset = _special_tip_panel.size * 0.5
+		_special_tip_panel.scale = Vector2(0.90, 0.90)
+		var tw: Tween = _special_tip_panel.create_tween()
+		tw.tween_property(_special_tip_panel, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	get_tree().process_frame.connect(anim_cb, CONNECT_ONE_SHOT)
+
+
+func _place_special_tip_card(vp: Vector2, screen_pos: Vector2) -> void:
+	if _special_tip_panel == null or not _special_tip_overlay.visible:
+		return
+	var m: Dictionary = ResponsiveLayout.compute(vp, _get_visible_dock_count())
+	var card_w: float = minf(float(m["modal_w"]), 780.0)
+	_special_tip_panel.custom_minimum_size = Vector2(card_w, 0.0)
+	_special_tip_panel.size = Vector2(card_w, 0.0)
+	_special_tip_panel.reset_size()
+	var card_h: float = _special_tip_panel.get_combined_minimum_size().y
+	_special_tip_panel.size = Vector2(card_w, card_h)
+	var cx: float = (vp.x - card_w) * 0.5
+	var py: float
+	if screen_pos.y > vp.y * 0.48:
+		py = clampf(screen_pos.y - card_h - 110.0, 220.0, maxf(220.0, vp.y * 0.45 - card_h * 0.2))
+	else:
+		py = clampf(screen_pos.y + 120.0, vp.y * 0.46, maxf(220.0, vp.y - card_h - 210.0))
+	_special_tip_panel.position = Vector2(cx, py)
+
+
+func _close_special_discovery() -> void:
+	if _special_tip_overlay != null:
+		_special_tip_overlay.visible = false
+	if _special_tip_category != "":
+		ProgressManager.mark_special_seen(_special_tip_category)
+		_special_tip_category = ""
 
 
 func _build_exit_confirm_modal() -> void:
@@ -561,14 +885,14 @@ func _build_exit_confirm_modal() -> void:
 	title.text = "¿SALIR DEL JUEGO?"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_font_size_override("font_size", 42)
 	vbox.add_child(title)
 
 	var msg := Label.new()
 	msg.text = "Tu progreso, monedas y ajustes están guardados."
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	msg.add_theme_font_size_override("font_size", 21)
+	msg.add_theme_font_size_override("font_size", 29)
 	vbox.add_child(msg)
 
 	var hbox := HBoxContainer.new()
@@ -578,8 +902,8 @@ func _build_exit_confirm_modal() -> void:
 	_exit_cancel_btn = Button.new()
 	_exit_cancel_btn.text = "Seguir jugando"
 	_exit_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_exit_cancel_btn.custom_minimum_size = Vector2(0, 64)
-	_exit_cancel_btn.add_theme_font_size_override("font_size", 23)
+	_exit_cancel_btn.custom_minimum_size = Vector2(0, 86)
+	_exit_cancel_btn.add_theme_font_size_override("font_size", 32)
 	_exit_cancel_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		_exit_overlay.visible = false
@@ -589,8 +913,8 @@ func _build_exit_confirm_modal() -> void:
 	_exit_confirm_btn = Button.new()
 	_exit_confirm_btn.text = "Sí, salir"
 	_exit_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_exit_confirm_btn.custom_minimum_size = Vector2(0, 64)
-	_exit_confirm_btn.add_theme_font_size_override("font_size", 23)
+	_exit_confirm_btn.custom_minimum_size = Vector2(0, 86)
+	_exit_confirm_btn.add_theme_font_size_override("font_size", 32)
 	_exit_confirm_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		quit_requested.emit()
@@ -707,7 +1031,10 @@ func _on_level_won(level_id: int, final_score: int) -> void:
 		star_str += "★ " if i < stars_n else "☆ "
 	end_stars_label.text = star_str.strip_edges()
 	end_stars_label.visible = true
-	end_score_label.text = "Puntaje final: %d" % final_score
+	if GameState.last_move_bonus > 0:
+		end_score_label.text = "Puntaje final: %d\n(+%d bono por turnos extra)" % [final_score, GameState.last_move_bonus]
+	else:
+		end_score_label.text = "Puntaje final: %d" % final_score
 	var tag: String = "¡Bono 1ª vez!" if GameState.last_is_first_clear else "Recompensa farmeo"
 	end_coins_label.text = "+%d Monedas Caramelo (%s)" % [GameState.last_earned_coins, tag]
 	end_coins_label.visible = true

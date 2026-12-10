@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff5e7e"/>
+      <stop offset="100%" stop-color="#c9184a"/>
+    </linearGradient>
+    <clipPath id="orb"><circle cx="64" cy="64" r="46"/></clipPath>
+  </defs>
+  <circle cx="64" cy="64" r="50" fill="#fff4d6"/>
+  <circle cx="64" cy="64" r="46" fill="url(#bg)"/>
+  <g clip-path="url(#orb)">
+    <rect x="12" y="34" width="104" height="12" rx="6" fill="#ffffff" opacity="0.92"/>
+    <rect x="12" y="58" width="104" height="12" rx="6" fill="#ffffff" opacity="0.96"/>
+    <rect x="12" y="82" width="104" height="12" rx="6" fill="#ffffff" opacity="0.92"/>
+  </g>
+  <polygon points="8,64 24,52 24,76" fill="#ffd166" stroke="#7a3e00" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="120,64 104,52 104,76" fill="#ffd166" stroke="#7a3e00" stroke-width="3" stroke-linejoin="round"/>
+  <ellipse cx="48" cy="36" rx="18" ry="8" fill="#ffffff" opacity="0.45" transform="rotate(-22 48 36)"/>
+</svg>

@@ -16,6 +16,8 @@ signal tutorial_swap_completed
 signal tutorial_blocker_broken
 signal tutorial_booster_used(booster_id: String)
 signal board_geometry_changed
+signal special_discovered(category: String, cell: Vector2i)
+signal screen_shake_requested(intensity: float, duration: float)
 
 const CELL_SIZE: float = 1.08
 const SWIPE_THRESHOLD_PX: float = 28.0
@@ -252,13 +254,14 @@ func load_level_data(level_data: Dictionary, world_data: Dictionary) -> bool:
 	var target_score: int = int(level_data.get("target_score", 1500))
 	var blocked_cells: Array = level_data.get("blocked_cells", [])
 	var blocker_cells: Array = level_data.get("blocker_cells", [])
+	var init_specials: Array = level_data.get("initial_specials", [])
 	var difficulty: String = str(level_data.get("difficulty", "normal"))
 
 	current_theme_id = str(world_data.get("theme_id", "fruits"))
 	var world_name: String = str(world_data.get("name", "Frutalandia"))
 	var world_index: int = int(world_data.get("world_index", 0))
 
-	model.initialize(p_rows, p_cols, p_types, blocked_cells, -1, blocker_cells)
+	model.initialize(p_rows, p_cols, p_types, blocked_cells, -1, blocker_cells, init_specials)
 	GameState.start_level(
 		level_id,
 		level_name,
@@ -286,6 +289,7 @@ func load_level_data(level_data: Dictionary, world_data: Dictionary) -> bool:
 	_is_dragging = false
 	state = State.IDLE
 	board_geometry_changed.emit()
+	call_deferred("_check_special_discoveries")
 	return true
 
 
@@ -368,7 +372,7 @@ func activate_booster(booster_id: String) -> bool:
 			state = State.IDLE
 			return true
 
-		"hammer", "color_blast":
+		"hammer", "color_blast", "spawn_striped", "spawn_wrapped", "spawn_color_bomb":
 			if _pending_booster == booster_id:
 				_clear_booster_target()
 			else:
@@ -460,8 +464,7 @@ func _execute_targeted_booster(cell: Vector2i) -> void:
 			AudioManager.play_sfx("invalid")
 			return
 	else:
-		# Color Blast targets unlocked candies only; Hammer can break blockers directly.
-		if booster_id == "color_blast" and model.get_blocker(cell) > 0:
+		if booster_id != "hammer" and model.get_blocker(cell) > 0:
 			AudioManager.play_sfx("invalid")
 			return
 		if not EconomyManager.consume_booster(booster_id):
@@ -474,6 +477,30 @@ func _execute_targeted_booster(cell: Vector2i) -> void:
 	_clear_selection()
 	if tutorial_mode:
 		clear_active_hint()
+
+	if booster_id in ["spawn_striped", "spawn_wrapped", "spawn_color_bomb"]:
+		state = State.RESOLVING
+		var sp_new: int = BoardModel.SpecialType.COLOR_BOMB
+		if booster_id == "spawn_striped":
+			sp_new = BoardModel.SpecialType.STRIPED_H if (cell.y % 2 == 0) else BoardModel.SpecialType.STRIPED_V
+		elif booster_id == "spawn_wrapped":
+			sp_new = BoardModel.SpecialType.WRAPPED
+		model.set_special(cell, sp_new)
+		var existing_p: Piece3D = _get_piece_node(cell)
+		var p_val: int = model.get_cell(cell)
+		if existing_p == null:
+			existing_p = _create_piece_node(p_val, cell, sp_new)
+		else:
+			existing_p.setup(_mesh_factory, current_theme_id, p_val, cell, sp_new)
+		existing_p.set_rest_position(grid_to_world(cell))
+		AudioManager.play_sfx("special_spawn")
+		_spawn_ring_burst(cell, Color(1.0, 0.88, 0.34), 1.35)
+		_vibrate_neighbors_around(cell, 1.8, 0.45)
+		var forge_tw: Tween = existing_p.animate_forge_special()
+		await forge_tw.finished
+		state = State.IDLE
+		call_deferred("_check_special_discoveries")
+		return
 
 	if booster_id == "hammer" and model.get_blocker(cell) > 0:
 		state = State.RESOLVING
@@ -488,7 +515,10 @@ func _execute_targeted_booster(cell: Vector2i) -> void:
 	var target_cells: Array[Vector2i] = []
 	var shape_tag: String = "LINE_3"
 	if booster_id == "color_blast":
-		target_cells = model.find_cells_of_type(p_type)
+		if model.get_special(cell) == BoardModel.SpecialType.COLOR_BOMB:
+			target_cells = model.find_cells_of_type(model._pick_most_common_color())
+		else:
+			target_cells = model.find_cells_of_type(p_type)
 		shape_tag = "LINE_5_PLUS"
 	else:
 		target_cells = [cell]
@@ -499,9 +529,10 @@ func _execute_targeted_booster(cell: Vector2i) -> void:
 		"piece_type": p_type,
 		"cells": target_cells,
 		"shape": shape_tag,
+		"is_horizontal": true,
 	}]
 
-	await _resolve_cascades(synthetic_groups)
+	await _resolve_cascades(synthetic_groups, Vector2i(-1, -1), Vector2i(-1, -1), {})
 	await _finish_board_resolution()
 
 
@@ -586,12 +617,15 @@ func _attempt_swap(a: Vector2i, b: Vector2i) -> void:
 	_set_piece_node(b, piece_a)
 	piece_b.grid_pos = a
 	piece_a.grid_pos = b
+	piece_b.set_rest_position(pos_a)
+	piece_a.set_rest_position(pos_b)
 
 	if not tutorial_mode:
 		GameState.consume_move()
 
 	var initial_groups: Array[Dictionary] = result["groups"]
-	await _resolve_cascades(initial_groups)
+	var combo_info: Dictionary = result.get("combo_info", {}) as Dictionary
+	await _resolve_cascades(initial_groups, a, b, combo_info)
 	await _finish_board_resolution()
 	if tutorial_mode:
 		if _tutorial_stage == 0:
@@ -604,7 +638,9 @@ func _finish_board_resolution() -> void:
 	if tutorial_mode:
 		state = State.IDLE
 		return
-	if not model.has_valid_moves():
+	if GameState.is_win_ready():
+		await _play_victory_special_finale()
+	elif not model.has_valid_moves():
 		await _perform_reshuffle()
 
 	var status: String = GameState.check_end_condition()
@@ -613,41 +649,135 @@ func _finish_board_resolution() -> void:
 	elif status == "LOST":
 		AudioManager.play_sfx("lose")
 	state = State.IDLE if status == "PLAYING" else State.GAME_OVER
+	if status == "PLAYING":
+		call_deferred("_check_special_discoveries")
 
 
-func _resolve_cascades(initial_groups: Array[Dictionary]) -> void:
+func _play_victory_special_finale() -> void:
+	state = State.RESOLVING
+	var rem: Array[Vector2i] = model.find_remaining_specials()
+	var burst_limit: int = mini(rem.size(), 4)
+	for i: int in range(burst_limit):
+		var sp_pos: Vector2i = rem[i]
+		if model.get_special(sp_pos) == BoardModel.SpecialType.NONE:
+			continue
+		_spawn_candy_rain_shower(8)
+		var finale_combo: Dictionary = {
+			"type": "single_special",
+			"origin": sp_pos,
+			"a": sp_pos,
+			"b": sp_pos,
+			"color_type": model.get_cell(sp_pos),
+		}
+		await _resolve_cascades([], sp_pos, sp_pos, finale_combo, true)
+		await get_tree().create_timer(0.12).timeout
+	_spawn_candy_rain_shower(12)
+	await get_tree().create_timer(0.28).timeout
+
+
+func _resolve_cascades(
+	initial_groups: Array[Dictionary],
+	swap_a: Vector2i = Vector2i(-1, -1),
+	swap_b: Vector2i = Vector2i(-1, -1),
+	initial_combo_info: Dictionary = {},
+	is_finale: bool = false
+) -> void:
 	var groups: Array[Dictionary] = initial_groups
+	var combo_info: Dictionary = initial_combo_info
+	var cur_swap_a: Vector2i = swap_a
+	var cur_swap_b: Vector2i = swap_b
+	var cascade_steps: int = 0
 
-	while not groups.is_empty():
+	while not groups.is_empty() or not combo_info.is_empty():
+		cascade_steps += 1
 		state = State.RESOLVING
 		GameState.increment_combo()
-		var pop_pitch: float = 1.0 + minf(float(GameState.combo - 1) * 0.12, 0.85)
-		AudioManager.play_sfx("pop", pop_pitch)
 
-		var seen: Dictionary = {}
-		var matched_cells: Array[Vector2i] = []
-		for g: Dictionary in groups:
-			var g_cells: Array[Vector2i] = g["cells"]
-			if not tutorial_mode:
-				GameState.add_match_score(g_cells.size(), str(g["shape"]))
-			for cell: Vector2i in g_cells:
-				if not seen.has(cell):
-					seen[cell] = true
-					matched_cells.append(cell)
+		var forge_plans: Array[Dictionary] = []
+		var exempt_forged: Dictionary = {}
+		var seed_cells: Array[Vector2i] = []
+
+		if not groups.is_empty():
+			if not is_finale:
+				forge_plans = model.plan_match_forges(groups, cur_swap_a, cur_swap_b)
+				for fp: Dictionary in forge_plans:
+					exempt_forged[fp["pos"] as Vector2i] = fp
+			var seen_seed: Dictionary = {}
+			for g: Dictionary in groups:
+				var g_cells: Array[Vector2i] = g["cells"]
+				if not tutorial_mode:
+					GameState.add_match_score(g_cells.size(), str(g["shape"]))
+				for cell: Vector2i in g_cells:
+					if not seen_seed.has(cell):
+						seen_seed[cell] = true
+						seed_cells.append(cell)
+
+		var wave: Dictionary = model.collect_blast_wave(seed_cells, combo_info, exempt_forged)
+		var matched_cells: Array[Vector2i] = wave["clear_cells"] as Array[Vector2i]
+		var direct_blockers: Array[Vector2i] = wave["direct_blocker_hits"] as Array[Vector2i]
+		var blast_events: Array[Dictionary] = wave["blast_events"] as Array[Dictionary]
+		var transformed: Array[Dictionary] = wave["transformed_cells"] as Array[Dictionary]
+
+		if not transformed.is_empty():
+			var origin_pos: Vector2i = combo_info.get("origin", Vector2i.ZERO) as Vector2i
+			for tr: Dictionary in transformed:
+				var tpos: Vector2i = tr["pos"] as Vector2i
+				var tsp: int = int(tr["special_type"])
+				var tpt: int = int(tr["piece_type"])
+				var tp: Piece3D = _get_piece_node(tpos)
+				if tp != null:
+					tp.setup(_mesh_factory, current_theme_id, tpt, tpos, tsp)
+					tp.set_rest_position(grid_to_world(tpos))
+					tp.animate_forge_special()
+				_spawn_zap_beam(origin_pos, tpos, Color(0.95, 0.72, 1.0))
+			AudioManager.play_sfx("color_zap")
+			await get_tree().create_timer(0.20).timeout
+
+		# Play blast audio, explosions/lasers, camera shake, haptics & neighbor vibration!
+		var has_blast: bool = not blast_events.is_empty()
+		var had_mega_combo: bool = not combo_info.is_empty() and str(combo_info.get("type", "")) != "single_special"
+		if not has_blast:
+			var pop_pitch: float = 1.0 + minf(float(GameState.combo - 1) * 0.12, 0.85)
+			AudioManager.play_sfx("pop", pop_pitch)
+		else:
+			_trigger_blast_wave_fx(blast_events, combo_info)
+
+		if not tutorial_mode and not blast_events.is_empty():
+			var extra_pts: int = maxi(matched_cells.size() - seed_cells.size(), 0) * 45
+			if not combo_info.is_empty():
+				extra_pts += 320
+			if extra_pts > 0:
+				GameState.add_raw_score(extra_pts)
+
+		cur_swap_a = Vector2i(-1, -1)
+		cur_swap_b = Vector2i(-1, -1)
+		combo_info = {}
 
 		var last_pop_tween: Tween = null
 		var popping_nodes: Array[Piece3D] = []
+		var blast_origin_cell := Vector2i(-1, -1)
+		if not blast_events.is_empty():
+			blast_origin_cell = blast_events[0].get("origin", Vector2i(-1, -1)) as Vector2i
 		for cell: Vector2i in matched_cells:
 			var piece: Piece3D = _get_piece_node(cell)
 			if piece != null:
-				last_pop_tween = piece.animate_pop(0.16)
+				_spawn_candy_shatter_fx(cell, piece.piece_type, piece.special_type, blast_origin_cell)
+				last_pop_tween = piece.animate_pop(0.32 if not has_blast else 0.38)
 				popping_nodes.append(piece)
 				_set_piece_node(cell, null)
 
-		# Damage adjacent destructible blockers immediately as candies burst
-		var dmg_events: Array[Dictionary] = model.damage_adjacent_blockers(matched_cells)
-		if not dmg_events.is_empty():
-			_handle_blocker_damage_events(dmg_events)
+		# Damage BOTH blockers adjacent to clears AND blockers directly struck by special blasts
+		var adj_dmg: Array[Dictionary] = model.damage_adjacent_blockers(matched_cells)
+		var dir_dmg: Array[Dictionary] = model.damage_blockers_direct(direct_blockers, 1)
+		var all_dmg: Array[Dictionary] = []
+		var seen_dmg: Dictionary = {}
+		for ev: Dictionary in dir_dmg + adj_dmg:
+			var dpos: Vector2i = ev["pos"] as Vector2i
+			if not seen_dmg.has(dpos):
+				seen_dmg[dpos] = true
+				all_dmg.append(ev)
+		if not all_dmg.is_empty():
+			_handle_blocker_damage_events(all_dmg)
 
 		if last_pop_tween != null:
 			await last_pop_tween.finished
@@ -655,16 +785,39 @@ func _resolve_cascades(initial_groups: Array[Dictionary]) -> void:
 		for p: Piece3D in popping_nodes:
 			p.queue_free()
 
+		if has_blast:
+			await get_tree().create_timer(0.46 if had_mega_combo else 0.30).timeout
+
 		model.clear_cells(matched_cells)
+
+		# Forge new special pieces at their chosen match cells cleanly
+		if not forge_plans.is_empty():
+			AudioManager.play_sfx("special_spawn")
+			for fp: Dictionary in forge_plans:
+				var fpos: Vector2i = fp["pos"] as Vector2i
+				var fsp: int = int(fp["special_type"])
+				var fpt: int = int(fp["piece_type"])
+				model.set_cell(fpos, fpt)
+				model.set_special(fpos, fsp)
+				var fpiece: Piece3D = _get_piece_node(fpos)
+				if fpiece == null:
+					fpiece = _create_piece_node(fpt, fpos, fsp)
+				else:
+					fpiece.setup(_mesh_factory, current_theme_id, fpt, fpos, fsp)
+				fpiece.set_rest_position(grid_to_world(fpos))
+				fpiece.animate_forge_special()
+				_spawn_ring_burst(fpos, Color(1.0, 0.90, 0.40), 1.3)
 
 		state = State.FALLING
 		var longest_tween: Tween = null
 		var max_dist: float = 0.0
 
 		var fall_moves: Array[Dictionary] = model.apply_gravity()
+		var moved_dests: Array[Vector2i] = []
 		for mv: Dictionary in fall_moves:
 			var from_pos: Vector2i = mv["from"]
 			var to_pos: Vector2i = mv["to"]
+			moved_dests.append(to_pos)
 			var falling_piece: Piece3D = _get_piece_node(from_pos)
 			if falling_piece != null:
 				_set_piece_node(from_pos, null)
@@ -682,7 +835,7 @@ func _resolve_cascades(initial_groups: Array[Dictionary]) -> void:
 			var pos: Vector2i = sp["pos"]
 			var p_type: int = int(sp["piece_type"])
 			var drop_idx: int = int(sp["drop_index"])
-			var new_piece: Piece3D = _create_piece_node(p_type, pos)
+			var new_piece: Piece3D = _create_piece_node(p_type, pos, 0)
 			var start_row: int = -drop_idx
 			new_piece.position = grid_to_world(Vector2i(pos.x, start_row))
 			var dist: float = float(pos.y - start_row)
@@ -694,7 +847,20 @@ func _resolve_cascades(initial_groups: Array[Dictionary]) -> void:
 		if longest_tween != null:
 			await longest_tween.finished
 
+		if is_finale and cascade_steps >= 2:
+			break
 		groups = model.find_match_groups()
+		if not is_finale and groups.is_empty() and not moved_dests.is_empty():
+			var grav_combo: Dictionary = model.find_gravity_special_collision(moved_dests)
+			if not grav_combo.is_empty():
+				var pa: Piece3D = _get_piece_node(grav_combo["a"] as Vector2i)
+				var pb: Piece3D = _get_piece_node(grav_combo["b"] as Vector2i)
+				if pa != null:
+					pa.animate_forge_special()
+				if pb != null:
+					pb.animate_forge_special()
+				await get_tree().create_timer(0.26).timeout
+				combo_info = grav_combo
 
 
 func _handle_blocker_damage_events(events: Array[Dictionary]) -> void:
@@ -816,12 +982,14 @@ func _perform_reshuffle() -> void:
 			if model.get_blocker(pos) > 0:
 				continue
 			var val: int = model.get_cell(pos)
+			var sp_v: int = model.get_special(pos)
 			var existing: Piece3D = _get_piece_node(pos)
 			if val >= 0:
 				if existing == null:
-					existing = _create_piece_node(val, pos)
+					existing = _create_piece_node(val, pos, sp_v)
 				else:
-					existing.setup(_mesh_factory, current_theme_id, val, pos)
+					existing.setup(_mesh_factory, current_theme_id, val, pos, sp_v)
+				existing.set_rest_position(grid_to_world(pos))
 				existing.scale = Vector3.ONE * 0.2
 				var tw: Tween = existing.create_tween()
 				tw.tween_property(existing, "scale", Vector3.ONE, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -960,8 +1128,9 @@ func _spawn_all_pieces() -> void:
 			var pos: Vector2i = Vector2i(c, r)
 			var val: int = model.get_cell(pos)
 			if val >= 0:
-				var piece: Piece3D = _create_piece_node(val, pos)
-				piece.position = grid_to_world(pos)
+				var sp_t: int = model.get_special(pos)
+				var piece: Piece3D = _create_piece_node(val, pos, sp_t)
+				piece.set_rest_position(grid_to_world(pos))
 
 
 func _spawn_all_blockers() -> void:
@@ -976,12 +1145,439 @@ func _spawn_all_blockers() -> void:
 				_set_blocker_node(pos, overlay)
 
 
-func _create_piece_node(p_type: int, pos: Vector2i) -> Piece3D:
+func _create_piece_node(p_type: int, pos: Vector2i, sp_type: int = 0) -> Piece3D:
 	var piece := Piece3D.new()
 	_pieces_root.add_child(piece)
-	piece.setup(_mesh_factory, current_theme_id, p_type, pos)
+	piece.setup(_mesh_factory, current_theme_id, p_type, pos, sp_type)
 	_set_piece_node(pos, piece)
 	return piece
+
+
+func _check_special_discoveries() -> void:
+	if tutorial_mode or GameState.is_game_over or state != State.IDLE:
+		return
+	for r: int in range(model.rows):
+		for c: int in range(model.cols):
+			var pos := Vector2i(c, r)
+			var sp: int = model.get_special(pos)
+			if sp != BoardModel.SpecialType.NONE:
+				var cat: String = BoardModel.special_category(sp)
+				if cat != "" and not ProgressManager.has_seen_special(cat):
+					special_discovered.emit(cat, pos)
+					return
+
+
+func _trigger_blast_wave_fx(blast_events: Array[Dictionary], combo_info: Dictionary) -> void:
+	var has_combo: bool = not combo_info.is_empty() and str(combo_info.get("type", "")) != "color_single"
+	var max_shake: float = 0.0
+	var played_sfx: bool = false
+
+	for ev: Dictionary in blast_events:
+		var etype: String = str(ev.get("type", ""))
+		var origin: Vector2i = ev.get("origin", Vector2i.ZERO) as Vector2i
+		var rad: float = float(ev.get("radius", 2.2))
+
+		if not played_sfx:
+			played_sfx = true
+			if has_combo or etype == "double_color_bomb" or etype == "double_wrapped":
+				AudioManager.play_sfx("mega_combo")
+			elif etype == "wrapped":
+				AudioManager.play_sfx("wrapped_boom")
+			elif etype in ["color_single", "color_striped", "color_wrapped"]:
+				AudioManager.play_sfx("color_zap")
+			else:
+				AudioManager.play_sfx("striped_blast")
+
+		var pt: int = int(ev.get("piece_type", 0))
+		var candy_col: Color = _mesh_factory.get_candy_palette_color(current_theme_id, pt).lightened(0.12)
+		match etype:
+			"striped_h":
+				_spawn_laser_beam(origin, true, candy_col, 1.05, true)
+				_spawn_ring_burst(origin, candy_col.lightened(0.25), 1.75)
+				_vibrate_neighbors_around(origin, 2.2, 0.75)
+				max_shake = maxf(max_shake, 0.08)
+			"striped_v":
+				_spawn_laser_beam(origin, false, candy_col, 1.05, true)
+				_spawn_ring_burst(origin, candy_col.lightened(0.25), 1.75)
+				_vibrate_neighbors_around(origin, 2.2, 0.75)
+				max_shake = maxf(max_shake, 0.08)
+			"double_striped":
+				_spawn_laser_beam(origin, true, Color(0.26, 0.92, 1.0), 1.38, true)
+				_spawn_laser_beam(origin, false, Color(1.0, 0.36, 0.68), 1.38, true)
+				_spawn_prismatic_mandala(origin, 2.2)
+				_spawn_candy_rain_shower(8)
+				_vibrate_neighbors_around(origin, 3.0, 1.05)
+				max_shake = maxf(max_shake, 0.14)
+			"wrapped":
+				var wrap_col: Color = candy_col if pt >= 0 else Color(0.98, 0.34, 0.62)
+				_spawn_explosion_sphere(origin, wrap_col, 2.25)
+				_spawn_ring_burst(origin, wrap_col.lightened(0.32), 2.7)
+				_spawn_ring_burst(origin, Color(0.45, 0.96, 1.0), 1.85)
+				_vibrate_neighbors_around(origin, 2.8, 1.05)
+				max_shake = maxf(max_shake, 0.13)
+			"double_wrapped":
+				_spawn_explosion_sphere(origin, Color(0.98, 0.28, 0.56), 3.6)
+				_spawn_ring_burst(origin, Color(0.42, 0.94, 1.0), 4.1)
+				_spawn_ring_burst(origin, Color(1.0, 0.56, 0.88), 3.0)
+				_spawn_prismatic_mandala(origin, 2.8)
+				_spawn_candy_rain_shower(10)
+				_vibrate_neighbors_around(origin, 4.2, 1.35)
+				max_shake = maxf(max_shake, 0.22)
+			"striped_wrapped":
+				var lane_cols: Array[Color] = [Color(0.30, 0.92, 1.0), Color(1.0, 0.42, 0.74), Color(0.68, 0.98, 0.44)]
+				var li: int = 0
+				for d: int in [-1, 0, 1]:
+					var lc: Color = lane_cols[li % lane_cols.size()]
+					li += 1
+					_spawn_laser_beam(Vector2i(origin.x, clampi(origin.y + d, 0, model.rows - 1)), true, lc, 1.38, d == 0)
+					_spawn_laser_beam(Vector2i(clampi(origin.x + d, 0, model.cols - 1), origin.y), false, lc, 1.38, d == 0)
+				_spawn_explosion_sphere(origin, Color(0.96, 0.36, 0.72), 2.9)
+				_spawn_candy_rain_shower(10)
+				_vibrate_neighbors_around(origin, 3.6, 1.25)
+				max_shake = maxf(max_shake, 0.19)
+			"color_single", "color_striped", "color_wrapped":
+				var targets: Array = ev.get("cells", []) as Array
+				var ct: int = int(ev.get("color_type", 0))
+				var zap_col: Color = _mesh_factory.get_candy_palette_color(current_theme_id, ct).lightened(0.25)
+				for tp: Variant in targets:
+					if tp is Vector2i:
+						_spawn_zap_beam(origin, tp as Vector2i, zap_col)
+				_spawn_prismatic_mandala(origin, rad * 1.15)
+				_spawn_ring_burst(origin, zap_col, rad * 1.25)
+				if etype != "color_single":
+					_spawn_candy_rain_shower(10)
+				_vibrate_neighbors_around(origin, 4.0, 1.05)
+				max_shake = maxf(max_shake, 0.16)
+			"double_color_bomb":
+				_spawn_explosion_sphere(origin, Color(0.84, 0.56, 1.0), 5.0)
+				_spawn_prismatic_mandala(origin, 4.4)
+				_spawn_ring_burst(origin, Color(0.45, 0.95, 1.0), 5.6)
+				_spawn_ring_burst(origin, Color(1.0, 0.42, 0.76), 4.4)
+				_spawn_candy_rain_shower(14)
+				_vibrate_neighbors_around(origin, 10.0, 1.55)
+				max_shake = maxf(max_shake, 0.28)
+
+	if max_shake > 0.01:
+		screen_shake_requested.emit(max_shake, 0.28)
+		if OS.has_feature("mobile") and max_shake >= 0.11:
+			Input.vibrate_handheld(35)
+
+
+func _vibrate_neighbors_around(origin: Vector2i, max_cell_dist: float, strength: float) -> void:
+	for r: int in range(model.rows):
+		for c: int in range(model.cols):
+			var pos := Vector2i(c, r)
+			if pos == origin:
+				continue
+			var p: Piece3D = _get_piece_node(pos)
+			if p == null:
+				continue
+			var diff := Vector2(float(pos.x - origin.x), float(origin.y - pos.y))
+			var d: float = diff.length()
+			if d <= max_cell_dist:
+				var falloff: float = clampf(1.0 - (d / (max_cell_dist + 0.5)), 0.28, 1.0)
+				p.animate_shockwave_shake(diff, strength * falloff)
+
+
+func _spawn_ring_burst(origin: Vector2i, col: Color, max_scale: float) -> void:
+	var pack: Dictionary = _mesh_factory.get_blast_vfx_pack(col, "ring_" + col.to_html(false))
+	var ring := MeshInstance3D.new()
+	ring.mesh = pack["ring"] as Mesh
+	ring.material_override = pack["mat"] as Material
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = grid_to_world(origin) + Vector3(0.0, 0.0, 0.30)
+	ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	ring.scale = Vector3.ONE * 0.25
+	_vfx_root.add_child(ring)
+	var tw: Tween = ring.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3.ONE * max_scale, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_property(ring, "scale", Vector3.ZERO, 0.18)
+	tw.finished.connect(ring.queue_free)
+
+
+func _spawn_candy_shatter_fx(cell: Vector2i, piece_type: int, special_type: int, blast_origin: Vector2i = Vector2i(-1, -1)) -> void:
+	var pack: Dictionary = _mesh_factory.get_candy_shatter_pack(current_theme_id, piece_type)
+	var chunk_mesh: Mesh = pack["chunk"] as Mesh
+	var spark_mesh: Mesh = pack["spark"] as Mesh
+	var chunk_mat: Material = pack["mat"] as Material
+	var spark_mat: Material = pack["spark_mat"] as Material
+	var center_w: Vector3 = grid_to_world(cell) + Vector3(0.0, 0.0, 0.36)
+	var push_dir := Vector2.ZERO
+	if blast_origin.x >= 0 and cell != blast_origin:
+		push_dir = Vector2(float(cell.x - blast_origin.x), float(blast_origin.y - cell.y)).normalized() * 0.55
+
+	var shard_count: int = 9 if special_type > 0 else 7
+	for i: int in range(shard_count):
+		var is_spark: bool = (i >= shard_count - 2)
+		var shard := MeshInstance3D.new()
+		shard.mesh = spark_mesh if is_spark else chunk_mesh
+		shard.material_override = spark_mat if is_spark else chunk_mat
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shard.position = center_w + Vector3(randf_range(-0.18, 0.18), randf_range(-0.18, 0.18), randf_range(0.05, 0.28))
+		shard.rotation_degrees = Vector3(randf_range(0.0, 360.0), randf_range(0.0, 360.0), randf_range(0.0, 360.0))
+		shard.scale = Vector3(randf_range(0.85, 1.35), randf_range(0.75, 1.25), randf_range(0.85, 1.30))
+		_vfx_root.add_child(shard)
+
+		var angle: float = (TAU * float(i) / float(shard_count)) + randf_range(-0.32, 0.32)
+		var spd: float = randf_range(0.72, 1.38) * (1.25 if special_type > 0 else 1.0)
+		var vx: float = cos(angle) * spd + push_dir.x * 0.90
+		var vy: float = sin(angle) * spd * 0.85 + 0.55 + push_dir.y * 0.65
+		var vz: float = randf_range(0.45, 1.10)
+		var peak_pos: Vector3 = shard.position + Vector3(vx * 0.55, vy * 0.62, vz * 0.72)
+		var fall_pos: Vector3 = shard.position + Vector3(vx * 1.10, vy * 0.40 - 1.15, vz)
+		var rot_spin := Vector3(randf_range(-340.0, 340.0), randf_range(-340.0, 340.0), randf_range(-380.0, 380.0))
+
+		var tw: Tween = shard.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(shard, "position", peak_pos, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(shard, "rotation_degrees", shard.rotation_degrees + rot_spin, 0.74)
+		tw.chain().set_parallel(true)
+		tw.tween_property(shard, "position", fall_pos, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(shard, "scale", Vector3.ZERO, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.finished.connect(shard.queue_free)
+
+
+func _spawn_explosion_sphere(origin: Vector2i, col: Color, max_scale: float) -> void:
+	var pack: Dictionary = _mesh_factory.get_blast_vfx_pack(col, "exp_" + col.to_html(false))
+	var sph := MeshInstance3D.new()
+	sph.mesh = pack["sphere"] as Mesh
+	sph.material_override = pack["soft_mat"] as Material
+	sph.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var base_w: Vector3 = grid_to_world(origin) + Vector3(0.0, 0.0, 0.24)
+	sph.position = base_w
+	sph.scale = Vector3.ONE * 0.30
+	_vfx_root.add_child(sph)
+	var tw: Tween = sph.create_tween()
+	tw.tween_property(sph, "scale", Vector3.ONE * (max_scale * 0.85), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sph, "scale", Vector3.ZERO, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.finished.connect(sph.queue_free)
+
+	# Rich multi-particle fountain: 3D crystal stars & glowing sugar droplets
+	var star_mesh: Mesh = pack["star"] as Mesh
+	var spark_mesh: Mesh = pack["spark"] as Mesh
+	var core_mat: Material = pack["core_mat"] as Material
+	var p_mat: Material = pack["mat"] as Material
+	for k: int in range(16):
+		var sp := MeshInstance3D.new()
+		sp.mesh = star_mesh if (k % 2 == 0) else spark_mesh
+		sp.material_override = core_mat if (k % 3 == 0) else p_mat
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sp.position = base_w + Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0.22)
+		sp.rotation_degrees = Vector3(randf_range(0.0, 180.0), randf_range(0.0, 180.0), randf_range(0.0, 360.0))
+		sp.scale = Vector3.ONE * randf_range(0.95, 1.55)
+		_vfx_root.add_child(sp)
+		var ang: float = TAU * float(k) / 16.0 + randf_range(-0.16, 0.16)
+		var dist: float = max_scale * randf_range(0.45, 1.05)
+		var stw: Tween = sp.create_tween()
+		stw.set_parallel(true)
+		stw.tween_property(sp, "position", base_w + Vector3(cos(ang) * dist, sin(ang) * dist, randf_range(0.35, 0.85)), 0.56).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		stw.tween_property(sp, "rotation_degrees", sp.rotation_degrees + Vector3(220.0, 260.0, 320.0), 0.72)
+		stw.chain().tween_property(sp, "scale", Vector3.ZERO, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		stw.finished.connect(sp.queue_free)
+
+
+func _spawn_laser_beam(origin: Vector2i, horizontal: bool, col: Color, thickness: float = 1.0, spawn_helix: bool = true) -> void:
+	var prism_cols: Array[Color] = [
+		col,
+		Color.from_hsv(fmod(col.h + 0.13, 1.0), clampf(col.s * 0.85, 0.35, 0.95), 1.0),
+		Color.from_hsv(fmod(col.h + 0.87, 1.0), clampf(col.s * 0.80, 0.35, 0.95), 1.0),
+		Color(0.88, 0.97, 1.0),
+	]
+	var packs: Array[Dictionary] = []
+	for pc: Color in prism_cols:
+		packs.append(_mesh_factory.get_blast_vfx_pack(pc, "cryst_" + pc.to_html(false)))
+	var main_pack: Dictionary = packs[0]
+
+	var span: float = (float(model.cols) if horizontal else float(model.rows)) * CELL_SIZE + 0.8
+	var center_w: Vector3 = grid_to_world(origin) + Vector3(0.0, 0.0, 0.28)
+	if horizontal:
+		center_w.x = 0.0
+	else:
+		center_w.y = 0.0
+
+	# Ultra-fine crystalline glint thread (no solid opaque beam!) so candies breaking underneath stay 100% crisp
+	var glint := MeshInstance3D.new()
+	glint.mesh = main_pack["beam"] as Mesh
+	glint.material_override = main_pack["soft_mat"] as Material
+	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glint.position = center_w
+	if horizontal:
+		glint.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	var g_th: float = thickness * 0.09
+	glint.scale = Vector3(g_th, 0.1, g_th)
+	_vfx_root.add_child(glint)
+	var gtw: Tween = glint.create_tween()
+	gtw.tween_property(glint, "scale", Vector3(g_th * 1.4, span, g_th * 1.4), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	gtw.tween_property(glint, "scale", Vector3(0.005, span, 0.005), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	gtw.finished.connect(glint.queue_free)
+
+	# Staggered chain of 10 iridescent crystal prisms along the sweep axis (multi-tone crystalline wave)
+	var prism_cnt: int = 10 if spawn_helix else 6
+	for p_idx: int in range(prism_cnt):
+		var pk: Dictionary = packs[p_idx % packs.size()]
+		var frac_p: float = (float(p_idx) + 0.5) / float(prism_cnt) - 0.5
+		var pr := MeshInstance3D.new()
+		pr.mesh = pk["crystal"] as Mesh
+		pr.material_override = pk["crystal_mat"] as Material
+		pr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var base_p: Vector3 = center_w + (Vector3(frac_p * span * 0.86, randf_range(-0.10, 0.10), 0.06) if horizontal else Vector3(randf_range(-0.10, 0.10), frac_p * span * 0.86, 0.06))
+		pr.position = base_p
+		pr.rotation_degrees = Vector3(randf_range(-25.0, 25.0), randf_range(0.0, 90.0), (90.0 if horizontal else 0.0) + randf_range(-18.0, 18.0))
+		pr.scale = Vector3.ONE * (0.25 * thickness)
+		_vfx_root.add_child(pr)
+		var p_off: float = randf_range(-0.42, 0.42)
+		var p_end: Vector3 = base_p + (Vector3(0.0, p_off, randf_range(0.20, 0.48)) if horizontal else Vector3(p_off, 0.0, randf_range(0.20, 0.48)))
+		var ptw: Tween = pr.create_tween()
+		ptw.set_parallel(true)
+		ptw.tween_property(pr, "scale", Vector3.ONE * (1.25 * thickness), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ptw.tween_property(pr, "position", p_end, 0.58).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		ptw.tween_property(pr, "rotation_degrees", pr.rotation_degrees + Vector3(160.0, 240.0, 180.0), 0.64)
+		ptw.chain().tween_property(pr, "scale", Vector3.ZERO, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		ptw.finished.connect(pr.queue_free)
+
+	# Dual sweeping crystal comet heads
+	var origin_w: Vector3 = grid_to_world(origin) + Vector3(0.0, 0.0, 0.44)
+	for dir_s: float in [-1.0, 1.0]:
+		var orb := MeshInstance3D.new()
+		orb.mesh = main_pack["star"] as Mesh
+		orb.material_override = packs[3]["crystal_mat"] as Material
+		orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orb.position = origin_w
+		orb.scale = Vector3.ONE * (1.55 * thickness)
+		_vfx_root.add_child(orb)
+		var end_pos: Vector3 = origin_w + (Vector3(dir_s * span * 0.55, 0.0, 0.0) if horizontal else Vector3(0.0, dir_s * span * 0.55, 0.0))
+		var otw: Tween = orb.create_tween()
+		otw.set_parallel(true)
+		otw.tween_property(orb, "position", end_pos, 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		otw.tween_property(orb, "rotation_degrees", Vector3(45.0, 60.0, dir_s * 440.0), 0.60)
+		otw.tween_property(orb, "scale", Vector3.ZERO, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		otw.finished.connect(orb.queue_free)
+
+	# Dense multi-colored crystalline particle wake (28 sparkling crystals, stars & diamond glints)
+	var particle_cnt: int = 28 if spawn_helix else 14
+	for h: int in range(particle_cnt):
+		var pk: Dictionary = packs[h % packs.size()]
+		var frac: float = (float(h) + 0.5) / float(particle_cnt) - 0.5
+		var off_perp: float = randf_range(-0.78, 0.78)
+		var hsp := MeshInstance3D.new()
+		var mod3: int = h % 3
+		hsp.mesh = (pk["crystal"] if mod3 == 0 else (pk["star"] if mod3 == 1 else pk["spark"])) as Mesh
+		hsp.material_override = (pk["crystal_mat"] if mod3 != 2 else pk["core_mat"]) as Material
+		hsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var start_p: Vector3 = center_w + (Vector3(frac * span * 0.90, randf_range(-0.22, 0.22), 0.30) if horizontal else Vector3(randf_range(-0.22, 0.22), frac * span * 0.90, 0.30))
+		var end_p: Vector3 = start_p + (Vector3(randf_range(-0.28, 0.28), off_perp, randf_range(0.28, 0.75)) if horizontal else Vector3(off_perp, randf_range(-0.28, 0.28), randf_range(0.28, 0.75)))
+		hsp.position = start_p
+		hsp.rotation_degrees = Vector3(randf_range(0.0, 180.0), randf_range(0.0, 180.0), randf_range(0.0, 360.0))
+		hsp.scale = Vector3.ONE * randf_range(0.82, 1.38)
+		_vfx_root.add_child(hsp)
+		var htw: Tween = hsp.create_tween()
+		htw.set_parallel(true)
+		htw.tween_property(hsp, "position", end_p, 0.56).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		htw.tween_property(hsp, "rotation_degrees", hsp.rotation_degrees + Vector3(240.0, 290.0, 340.0), 0.72)
+		htw.chain().tween_property(hsp, "scale", Vector3.ZERO, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		htw.finished.connect(hsp.queue_free)
+
+
+func _spawn_prismatic_mandala(origin: Vector2i, max_scale: float) -> void:
+	var rainbow: Array[Color] = [
+		Color(1.0, 0.28, 0.46),
+		Color(0.28, 0.88, 1.0),
+		Color(0.44, 0.96, 0.54),
+		Color(0.76, 0.40, 1.0),
+		Color(1.0, 0.62, 0.22),
+		Color(1.0, 0.88, 0.34),
+	]
+	var center_w: Vector3 = grid_to_world(origin) + Vector3(0.0, 0.0, 0.32)
+	for i: int in range(6):
+		var col: Color = rainbow[i]
+		var pack: Dictionary = _mesh_factory.get_blast_vfx_pack(col, "mandala_%d" % i)
+		var petal := MeshInstance3D.new()
+		petal.mesh = pack["spark"] as Mesh
+		petal.material_override = pack["mat"] as Material
+		petal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		petal.position = center_w
+		petal.scale = Vector3(1.2, 2.2, 1.2)
+		var ang: float = TAU * float(i) / 6.0
+		petal.rotation = Vector3(0.0, 0.0, ang)
+		_vfx_root.add_child(petal)
+		var dest: Vector3 = center_w + Vector3(cos(ang) * max_scale * 0.82, sin(ang) * max_scale * 0.82, 0.28)
+		var tw: Tween = petal.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(petal, "position", dest, 0.50).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(petal, "rotation_degrees", Vector3(180.0, 240.0, rad_to_deg(ang) + 210.0), 0.56)
+		tw.tween_property(petal, "scale", Vector3.ZERO, 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.finished.connect(petal.queue_free)
+
+
+func _spawn_candy_rain_shower(count: int = 12) -> void:
+	if _vfx_root == null or _mesh_factory == null:
+		return
+	var types_n: int = clampi(model.piece_types, 4, 6)
+	for i: int in range(count):
+		var pt: int = i % types_n
+		var candy: Node3D = _mesh_factory.build_candy_visual(current_theme_id, pt)
+		candy.scale = Vector3.ONE * randf_range(0.45, 0.72)
+		var sx: float = randf_range(-4.2, 4.2)
+		var sy: float = randf_range(5.4, 8.2) + float(i) * 0.16
+		var sz: float = randf_range(0.9, 2.6)
+		candy.position = Vector3(sx, sy, sz)
+		candy.rotation_degrees = Vector3(randf_range(0.0, 360.0), randf_range(0.0, 360.0), randf_range(0.0, 360.0))
+		_vfx_root.add_child(candy)
+
+		var end_x: float = sx + randf_range(-1.9, 1.9)
+		var end_y: float = randf_range(-8.4, -7.2)
+		var dur: float = randf_range(0.85, 1.35)
+		var spin := Vector3(randf_range(-340.0, 340.0), randf_range(-360.0, 360.0), randf_range(-340.0, 340.0))
+		var tw: Tween = candy.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(candy, "position", Vector3(end_x, end_y, sz), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(candy, "rotation_degrees", candy.rotation_degrees + spin, dur)
+		tw.finished.connect(candy.queue_free)
+
+
+func _spawn_zap_beam(from_cell: Vector2i, to_cell: Vector2i, col: Color) -> void:
+	var pack: Dictionary = _mesh_factory.get_blast_vfx_pack(col, "zap_" + col.to_html(false))
+	var ice_pack: Dictionary = _mesh_factory.get_blast_vfx_pack(Color(0.86, 0.96, 1.0), "zap_ice")
+	var p0: Vector3 = grid_to_world(from_cell) + Vector3(0.0, 0.0, 0.28)
+	var p1: Vector3 = grid_to_world(to_cell) + Vector3(0.0, 0.0, 0.28)
+	var diff: Vector3 = p1 - p0
+	var length: float = maxf(diff.length(), 0.2)
+
+	# Delicate crystalline filament + 6 spinning crystal shards along the arc
+	var beam := MeshInstance3D.new()
+	beam.mesh = pack["beam"] as Mesh
+	beam.material_override = pack["soft_mat"] as Material
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.position = (p0 + p1) * 0.5
+	var angle: float = atan2(diff.y, diff.x) - PI * 0.5
+	beam.rotation = Vector3(0.0, 0.0, angle)
+	beam.scale = Vector3(0.14, length, 0.14)
+	_vfx_root.add_child(beam)
+	var tw: Tween = beam.create_tween()
+	tw.tween_property(beam, "scale", Vector3(0.24, length, 0.24), 0.22)
+	tw.tween_property(beam, "scale", Vector3(0.005, length, 0.005), 0.30)
+	tw.finished.connect(beam.queue_free)
+
+	for s_idx: int in range(6):
+		var t: float = float(s_idx + 1) / 7.0
+		var pk: Dictionary = pack if (s_idx % 2 == 0) else ice_pack
+		var sh := MeshInstance3D.new()
+		sh.mesh = (pk["crystal"] if s_idx % 2 == 0 else pk["star"]) as Mesh
+		sh.material_override = pk["crystal_mat"] as Material
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sp_pos: Vector3 = p0.lerp(p1, t) + Vector3(randf_range(-0.14, 0.14), randf_range(-0.14, 0.14), 0.08)
+		sh.position = sp_pos
+		sh.scale = Vector3.ONE * randf_range(0.75, 1.15)
+		_vfx_root.add_child(sh)
+		var stw: Tween = sh.create_tween()
+		stw.set_parallel(true)
+		stw.tween_property(sh, "position", sp_pos + Vector3(randf_range(-0.22, 0.22), randf_range(-0.22, 0.22), 0.25), 0.44)
+		stw.tween_property(sh, "rotation_degrees", Vector3(200.0, 260.0, 300.0), 0.50)
+		stw.chain().tween_property(sh, "scale", Vector3.ZERO, 0.14)
+		stw.finished.connect(sh.queue_free)
+
+	_spawn_ring_burst(to_cell, col, 1.05)
 
 
 func _get_piece_node(pos: Vector2i) -> Piece3D:
