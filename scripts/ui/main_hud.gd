@@ -316,9 +316,9 @@ func get_safe_board_margins() -> Dictionary:
 	var top_px: float = 250.0
 	var bot_px: float = 210.0
 	if top_bar != null and top_bar.size.y > 10.0:
-		top_px = top_bar.get_global_rect().end.y + 26.0
+		top_px = top_bar.get_global_rect().end.y + 6.0
 	if bottom_dock != null and bottom_dock.size.y > 10.0:
-		bot_px = maxf(vp_h - bottom_dock.get_global_rect().position.y + 44.0, 180.0)
+		bot_px = maxf(vp_h - bottom_dock.get_global_rect().position.y + 6.0, 180.0)
 	return {"top": top_px, "bottom": bot_px}
 
 
@@ -337,7 +337,7 @@ func _apply_responsive_layout() -> void:
 		var scr: Vector2i = DisplayServer.screen_get_size()
 		var safe: Rect2i = DisplayServer.get_display_safe_area()
 		var top_inset: float = clampf(float(safe.position.y) * (vp.y / maxf(float(scr.y), 1.0)), 0.0, 140.0)
-		root_margin.add_theme_constant_override("margin_top", int(maxf(62.0, top_inset + 46.0)))
+		root_margin.add_theme_constant_override("margin_top", int(maxf(38.0, top_inset + 24.0)))
 	var vis_dock: int = _get_visible_dock_count()
 	var m: Dictionary = ResponsiveLayout.compute(vp, vis_dock)
 	var bar_w: float = float(m["hud_bar_width"])

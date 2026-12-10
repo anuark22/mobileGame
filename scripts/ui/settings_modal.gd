@@ -118,10 +118,10 @@ func _build_ui() -> void:
 	var safe_margin := MarginContainer.new()
 	ThemeStyler.make_full_rect(safe_margin)
 	safe_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	safe_margin.add_theme_constant_override("margin_left", 24)
-	safe_margin.add_theme_constant_override("margin_right", 24)
-	safe_margin.add_theme_constant_override("margin_top", 56)
-	safe_margin.add_theme_constant_override("margin_bottom", 32)
+	safe_margin.add_theme_constant_override("margin_left", 10)
+	safe_margin.add_theme_constant_override("margin_right", 10)
+	safe_margin.add_theme_constant_override("margin_top", 18)
+	safe_margin.add_theme_constant_override("margin_bottom", 14)
 	add_child(safe_margin)
 
 	var center := CenterContainer.new()
@@ -192,11 +192,12 @@ func _build_ui() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer_v.add_child(_scroll)
 
 	var vbox := VBoxContainer.new()
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 14)
+	vbox.add_theme_constant_override("separation", 26)
 	_content_vbox = vbox
 	_scroll.add_child(vbox)
 
@@ -308,8 +309,8 @@ func _build_ui() -> void:
 
 	_tutorial_btn = Button.new()
 	_tutorial_btn.text = "Repetir Tutorial Interactivo"
-	_tutorial_btn.custom_minimum_size = Vector2(0, 72)
-	_tutorial_btn.add_theme_font_size_override("font_size", 26)
+	_tutorial_btn.custom_minimum_size = Vector2(0, 84)
+	_tutorial_btn.add_theme_font_size_override("font_size", 28)
 	_tutorial_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		visible = false
@@ -320,8 +321,8 @@ func _build_ui() -> void:
 	# Action Buttons Grid
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 12)
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 16)
 	vbox.add_child(grid)
 
 	_resume_btn = _make_action_btn("Continuar", grid)
@@ -366,14 +367,14 @@ func _build_ui() -> void:
 func _apply_responsive_layout() -> void:
 	if _panel == null:
 		return
-	var m: Dictionary = ResponsiveLayout.compute(get_viewport().get_visible_rect().size)
-	var mw: float = float(m["modal_w"])
-	_panel.custom_minimum_size.x = mw
-	_panel.size = Vector2(mw, 0.0)
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var m: Dictionary = ResponsiveLayout.compute(vp)
+	var mw: float = clampf(vp.x * 0.96, float(m["modal_w"]), maxf(vp.x - 20.0, 560.0))
+	var mh: float = clampf(vp.y * 0.95, 580.0, maxf(vp.y - 28.0, 580.0))
+	_panel.custom_minimum_size = Vector2(mw, mh)
+	_panel.size = Vector2(mw, mh)
 	if _scroll != null and _content_vbox != null:
-		var max_scroll_h: float = maxf(float(m["modal_max_h"]) - 230.0, 260.0)
-		var natural_h: float = _content_vbox.get_combined_minimum_size().y + 12.0
-		_scroll.custom_minimum_size.y = minf(natural_h, max_scroll_h)
+		_scroll.custom_minimum_size.y = maxf(mh - 210.0, 320.0)
 	_panel.reset_size()
 
 
@@ -423,8 +424,8 @@ func _make_action_btn(text: String, parent: GridContainer) -> Button:
 	var btn := Button.new()
 	btn.text = text
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.custom_minimum_size = Vector2(0, 88)
-	btn.add_theme_font_size_override("font_size", 32)
+	btn.custom_minimum_size = Vector2(0, 104)
+	btn.add_theme_font_size_override("font_size", 35)
 	parent.add_child(btn)
 	return btn
 
