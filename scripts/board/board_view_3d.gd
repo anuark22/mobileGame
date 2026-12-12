@@ -409,6 +409,7 @@ func activate_booster(booster_id: String) -> bool:
 			_clear_booster_target()
 			GameState.add_moves(5)
 			AudioManager.play_sfx("win")
+			_spawn_prismatic_mandala(Vector2i(model.cols / 2, model.rows / 2), 2.4)
 			return true
 
 		"shuffle":
@@ -564,11 +565,15 @@ func _execute_targeted_booster(cell: Vector2i) -> void:
 	var target_cells: Array[Vector2i] = []
 	var shape_tag: String = "LINE_3"
 	if booster_id == "color_blast":
-		if model.get_special(cell) == BoardModel.SpecialType.COLOR_BOMB:
-			target_cells = model.find_cells_of_type(model._pick_most_common_color())
-		else:
-			target_cells = model.find_cells_of_type(p_type)
-		shape_tag = "LINE_5_PLUS"
+		var target_t: int = model._pick_most_common_color() if model.get_special(cell) == BoardModel.SpecialType.COLOR_BOMB else p_type
+		target_cells = model.find_cells_of_type(target_t)
+		shape_tag = "LINE_3"
+		var zap_col: Color = _mesh_factory.get_candy_palette_color(current_theme_id, target_t).lightened(0.25)
+		_spawn_prismatic_mandala(cell, 2.5)
+		for tc: Vector2i in target_cells:
+			if tc != cell:
+				_spawn_zap_beam(cell, tc, zap_col)
+		AudioManager.play_sfx("color_zap")
 	else:
 		target_cells = [cell]
 		shape_tag = "LINE_3"

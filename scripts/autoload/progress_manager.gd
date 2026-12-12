@@ -11,6 +11,7 @@ var stars: Dictionary = {}
 var unlocked_levels: Dictionary = {}
 var tutorial_completed: bool = false
 var seen_specials: Dictionary = {}
+var last_level_id: int = 1
 
 
 func _ready() -> void:
@@ -23,6 +24,7 @@ func load_progress() -> void:
 	unlocked_levels.clear()
 	seen_specials.clear()
 	tutorial_completed = false
+	last_level_id = 1
 	for lv_id: int in DEFAULT_UNLOCKED_LEVELS:
 		unlocked_levels[str(lv_id)] = true
 
@@ -35,6 +37,7 @@ func load_progress() -> void:
 		return
 	var data: Dictionary = parsed as Dictionary
 	tutorial_completed = bool(data.get("tutorial_completed", false))
+	last_level_id = clampi(int(data.get("last_level_id", 1)), 1, 30)
 	if data.get("best_scores") is Dictionary:
 		best_scores = (data["best_scores"] as Dictionary).duplicate()
 	if data.get("stars") is Dictionary:
@@ -58,6 +61,7 @@ func save_progress() -> void:
 		"unlocked_levels": unlocked_levels,
 		"tutorial_completed": tutorial_completed,
 		"seen_specials": seen_specials,
+		"last_level_id": last_level_id,
 	}
 	var file: FileAccess = FileAccess.open(PROGRESS_PATH, FileAccess.WRITE)
 	if file != null:
@@ -139,12 +143,30 @@ func unlock_up_to(max_level_id: int) -> void:
 	progress_changed.emit()
 
 
+func set_last_level(level_id: int) -> void:
+	var clamped: int = clampi(level_id, 1, 30)
+	if last_level_id == clamped:
+		return
+	last_level_id = clamped
+	save_progress()
+
+
+func get_resume_level_id() -> int:
+	if is_level_unlocked(last_level_id):
+		return last_level_id
+	for lv_id: int in range(30, 0, -1):
+		if is_level_unlocked(lv_id):
+			return lv_id
+	return 1
+
+
 func reset_progress() -> void:
 	best_scores.clear()
 	stars.clear()
 	unlocked_levels.clear()
 	seen_specials.clear()
 	tutorial_completed = false
+	last_level_id = 1
 	for lv_id: int in DEFAULT_UNLOCKED_LEVELS:
 		unlocked_levels[str(lv_id)] = true
 	save_progress()

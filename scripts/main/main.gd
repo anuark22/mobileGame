@@ -62,7 +62,7 @@ func _ready() -> void:
 		hud.call("set_catalog", _catalog)
 		_connect_admin_console()
 		_connect_tutorial()
-		_start_level_by_id(1)
+		_start_level_by_id(ProgressManager.get_resume_level_id())
 		if not ProgressManager.tutorial_completed and DisplayServer.get_name() != "headless":
 			call_deferred("_begin_interactive_tutorial")
 	else:
@@ -122,6 +122,10 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if hud != null:
 			hud.call("handle_back_action")
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		ProgressManager.save_progress()
+		EconomyManager.save_economy()
+		SettingsManager.save_settings()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_on_quit_requested()
 
@@ -148,6 +152,7 @@ func _start_level_by_id(level_id: int) -> void:
 	var world_data: Dictionary = _catalog.get_world_for_level(level_id)
 	if lv_data.is_empty() or world_data.is_empty():
 		return
+	ProgressManager.set_last_level(level_id)
 
 	var world_idx: int = int(world_data.get("world_index", 0))
 	if world_idx != _active_world_index:
@@ -200,7 +205,10 @@ func _apply_world_environment(world_data: Dictionary) -> void:
 	if key_light != null:
 		key_light.light_color = Color.from_string(str(sky_cfg.get("key_color", "#f5ebd3")), Color(0.96, 0.92, 0.83))
 
-	_rebuild_decor_props(str(world_data.get("theme_id", "fruits")))
+	var tid: String = str(world_data.get("theme_id", "fruits"))
+	if _bg_mat != null:
+		_bg_mat.albedo_color = Color(0.58, 0.54, 0.68, 1.0) if tid == "cotton_clouds" else Color(0.84, 0.84, 0.88, 1.0)
+	_rebuild_decor_props(tid)
 
 
 func _rebuild_decor_props(theme_id: String) -> void:

@@ -10,37 +10,37 @@
     "res://assets/backgrounds/world3_bg3.png"
   ],
   "sky": {
-    "top": "#25183b",
-    "horizon": "#694173",
-    "ground": "#1a102b",
-    "ambient": "#dfd0e8",
-    "ambient_energy": 0.60,
-    "key_color": "#eddcf0"
+    "top": "#160d26",
+    "horizon": "#3b2247",
+    "ground": "#0f091b",
+    "ambient": "#b59ec9",
+    "ambient_energy": 0.48,
+    "key_color": "#cbb3d8"
   },
   "board": {
-    "frame": "#6b4e84",
-    "tile_a": "#46335c",
-    "tile_b": "#38284a"
+    "frame": "#47305c",
+    "tile_a": "#291c3b",
+    "tile_b": "#1f142e"
   },
   "hud": {
-    "bar_bg": "#2d1d42eb",
-    "bar_border": "#a982c9",
-    "panel_bg": "#34224cf7",
+    "bar_bg": "#1c112cf2",
+    "bar_border": "#7c5a9e",
+    "panel_bg": "#211536f7",
     "accent": "#e6b85c",
-    "btn_bg": "#b84b86",
-    "btn_hover": "#cf619d",
-    "text_muted": "#d8c2e6"
+    "btn_bg": "#8c3566",
+    "btn_hover": "#a6457b",
+    "text_muted": "#bda5d1"
   },
   "levels": [
-    { "id": 21, "world_level": 1, "name": "Pradera Suave", "difficulty": "normal", "rows": 10, "cols": 7, "piece_types": 4, "max_moves": 29, "target_score": 7800, "blocked_cells": [[0,0],[6,0],[0,9],[6,9],[3,5]], "blocker_cells": [], "initial_specials": [[2,4,"striped_h"],[4,4,"wrapped"],[3,6,"striped_v"]] },
-    { "id": 22, "world_level": 2, "name": "Nube Larga", "difficulty": "normal", "rows": 11, "cols": 7, "piece_types": 4, "max_moves": 27, "target_score": 8200, "blocked_cells": [[0,0],[6,0],[2,5],[4,5],[0,10],[6,10]], "blocker_cells": [], "initial_specials": [[1,5,"striped_h"],[5,5,"wrapped"],[3,7,"striped_v"]] },
-    { "id": 23, "world_level": 3, "name": "Árbol de Algodón", "difficulty": "normal", "rows": 10, "cols": 8, "piece_types": 5, "max_moves": 25, "target_score": 8600, "blocked_cells": [[3,2],[4,2],[2,3],[3,3],[4,3],[5,3],[3,4],[4,4],[3,5],[4,5]], "blocker_cells": [[2,5,1],[5,5,1],[3,6,1],[4,6,1]], "initial_specials": [[1,6,"wrapped"],[6,6,"striped_h"],[4,7,"striped_v"]] },
-    { "id": 24, "world_level": 4, "name": "Feria Flotante", "difficulty": "medium", "rows": 9, "cols": 9, "piece_types": 5, "max_moves": 22, "target_score": 9100, "blocked_cells": [[0,0],[8,0],[0,8],[8,8],[2,4],[6,4],[4,2],[4,6]], "blocker_cells": [], "initial_specials": [[3,4,"color_bomb"],[5,4,"wrapped"],[4,3,"striped_h"],[4,5,"striped_v"]] },
-    { "id": 25, "world_level": 5, "name": "Arcos Pastel", "difficulty": "medium", "rows": 11, "cols": 7, "piece_types": 5, "max_moves": 21, "target_score": 9500, "blocked_cells": [[1,2],[5,2],[1,3],[5,3],[2,7],[4,7],[3,8]], "blocker_cells": [[2,3,1],[4,3,1],[3,5,2],[3,6,1],[2,5,1],[4,5,1]], "initial_specials": [[3,3,"wrapped"],[3,4,"striped_h"],[1,6,"striped_v"]] },
-    { "id": 26, "world_level": 6, "name": "Noria de Azúcar", "difficulty": "medium", "rows": 10, "cols": 8, "piece_types": 5, "max_moves": 20, "target_score": 9900, "blocked_cells": [[3,3],[4,3],[2,4],[5,4],[2,5],[5,5],[3,6],[4,6]], "blocker_cells": [], "initial_specials": [[3,4,"color_bomb"],[4,5,"wrapped"],[1,5,"striped_v"]] },
-    { "id": 27, "world_level": 7, "name": "Puente Lavanda", "difficulty": "medium", "rows": 11, "cols": 8, "piece_types": 5, "max_moves": 19, "target_score": 10300, "blocked_cells": [[0,4],[1,4],[6,4],[7,4],[0,6],[1,6],[6,6],[7,6]], "blocker_cells": [[2,5,2],[5,5,2],[3,5,2],[2,4,1],[5,4,1],[4,6,1]], "initial_specials": [[3,3,"color_bomb"],[4,7,"striped_h"],[2,7,"wrapped"]] },
-    { "id": 28, "world_level": 8, "name": "Torres Malvavisco", "difficulty": "hard", "rows": 10, "cols": 8, "piece_types": 5, "max_moves": 14, "target_score": 10800, "blocked_cells": [[1,0],[6,0],[1,1],[6,1],[1,8],[6,8],[1,9],[6,9],[3,4],[4,5]], "blocker_cells": [[3,5,2],[4,4,2],[2,4,1],[5,4,1],[2,5,1],[5,5,1]], "initial_specials": [[2,3,"color_bomb"],[5,6,"wrapped"],[3,2,"striped_h"],[4,7,"striped_v"]] },
-    { "id": 29, "world_level": 9, "name": "Nebulosa Dulce", "difficulty": "hard", "rows": 11, "cols": 8, "piece_types": 5, "max_moves": 13, "target_score": 11300, "blocked_cells": [[0,0],[7,0],[0,10],[7,10],[2,3],[5,3],[3,5],[2,7],[5,7]], "blocker_cells": [[3,3,2],[4,7,2],[2,5,2],[5,5,2],[2,4,1],[5,4,1]], "initial_specials": [[2,6,"wrapped"],[5,6,"striped_h"],[3,4,"color_bomb"],[4,6,"striped_v"]] },
-    { "id": 30, "world_level": 10, "name": "Reino del Azúcar", "difficulty": "hard", "rows": 10, "cols": 8, "piece_types": 6, "max_moves": 12, "target_score": 11800, "blocked_cells": [[0,0],[7,0],[0,9],[7,9],[3,1],[4,1],[1,4],[6,4],[1,5],[6,5],[3,8],[4,8]], "blocker_cells": [[3,4,2],[4,4,2],[3,5,2],[4,5,2],[2,4,1],[5,4,1],[2,5,1],[5,5,1]], "initial_specials": [[2,3,"color_bomb"],[5,6,"color_bomb"],[2,6,"wrapped"],[5,3,"striped_h"]] }
+    { "id": 21, "world_level": 1, "name": "Pradera Suave", "difficulty": "normal", "rows": 10, "cols": 7, "piece_types": 5, "max_moves": 24, "target_score": 9400, "blocked_cells": [[0,0],[6,0],[0,9],[6,9],[3,5]], "blocker_cells": [], "initial_specials": [[2,4,"striped_h"],[4,4,"wrapped"]] },
+    { "id": 22, "world_level": 2, "name": "Nube Larga", "difficulty": "normal", "rows": 11, "cols": 7, "piece_types": 5, "max_moves": 23, "target_score": 10000, "blocked_cells": [[0,0],[6,0],[2,5],[4,5],[0,10],[6,10]], "blocker_cells": [], "initial_specials": [[1,5,"striped_h"],[5,5,"wrapped"]] },
+    { "id": 23, "world_level": 3, "name": "Árbol de Algodón", "difficulty": "normal", "rows": 10, "cols": 8, "piece_types": 6, "max_moves": 21, "target_score": 10600, "blocked_cells": [[3,2],[4,2],[2,3],[3,3],[4,3],[5,3],[3,4],[4,4],[3,5],[4,5]], "blocker_cells": [[2,5,1],[5,5,1],[3,6,1],[4,6,1]], "initial_specials": [[1,6,"wrapped"],[6,6,"striped_h"]] },
+    { "id": 24, "world_level": 4, "name": "Feria Flotante", "difficulty": "medium", "rows": 9, "cols": 9, "piece_types": 6, "max_moves": 19, "target_score": 11200, "blocked_cells": [[0,0],[8,0],[0,8],[8,8],[2,4],[6,4],[4,2],[4,6]], "blocker_cells": [], "initial_specials": [[3,4,"color_bomb"],[5,4,"wrapped"]] },
+    { "id": 25, "world_level": 5, "name": "Arcos Pastel", "difficulty": "medium", "rows": 11, "cols": 7, "piece_types": 6, "max_moves": 18, "target_score": 11800, "blocked_cells": [[1,2],[5,2],[1,3],[5,3],[2,7],[4,7],[3,8]], "blocker_cells": [[2,3,1],[4,3,1],[3,5,2],[3,6,1],[2,5,1],[4,5,1]], "initial_specials": [[3,3,"wrapped"],[3,4,"striped_h"]] },
+    { "id": 26, "world_level": 6, "name": "Noria de Azúcar", "difficulty": "medium", "rows": 10, "cols": 8, "piece_types": 6, "max_moves": 17, "target_score": 12400, "blocked_cells": [[3,3],[4,3],[2,4],[5,4],[2,5],[5,5],[3,6],[4,6]], "blocker_cells": [], "initial_specials": [[3,4,"color_bomb"],[4,5,"wrapped"]] },
+    { "id": 27, "world_level": 7, "name": "Puente Lavanda", "difficulty": "medium", "rows": 11, "cols": 8, "piece_types": 6, "max_moves": 16, "target_score": 13000, "blocked_cells": [[0,4],[1,4],[6,4],[7,4],[0,6],[1,6],[6,6],[7,6]], "blocker_cells": [[2,5,2],[5,5,2],[3,5,2],[2,4,1],[5,4,1],[4,6,1]], "initial_specials": [[3,3,"color_bomb"],[2,7,"wrapped"]] },
+    { "id": 28, "world_level": 8, "name": "Torres Malvavisco", "difficulty": "hard", "rows": 10, "cols": 8, "piece_types": 6, "max_moves": 13, "target_score": 13600, "blocked_cells": [[1,0],[6,0],[1,1],[6,1],[1,8],[6,8],[1,9],[6,9],[3,4],[4,5]], "blocker_cells": [[3,5,2],[4,4,2],[2,4,1],[5,4,1],[2,5,1],[5,5,1]], "initial_specials": [[2,3,"color_bomb"],[5,6,"wrapped"],[3,2,"striped_h"]] },
+    { "id": 29, "world_level": 9, "name": "Nebulosa Dulce", "difficulty": "hard", "rows": 11, "cols": 8, "piece_types": 6, "max_moves": 12, "target_score": 14200, "blocked_cells": [[0,0],[7,0],[0,10],[7,10],[2,3],[5,3],[3,5],[2,7],[5,7]], "blocker_cells": [[3,3,2],[4,7,2],[2,5,2],[5,5,2],[2,4,1],[5,4,1]], "initial_specials": [[2,6,"wrapped"],[3,4,"color_bomb"],[5,6,"striped_h"]] },
+    { "id": 30, "world_level": 10, "name": "Reino del Azúcar", "difficulty": "hard", "rows": 10, "cols": 8, "piece_types": 6, "max_moves": 11, "target_score": 14800, "blocked_cells": [[0,0],[7,0],[0,9],[7,9],[3,1],[4,1],[1,4],[6,4],[1,5],[6,5],[3,8],[4,8]], "blocker_cells": [[3,4,2],[4,4,2],[3,5,2],[4,5,2],[2,4,1],[5,4,1],[2,5,1],[5,5,1]], "initial_specials": [[2,3,"color_bomb"],[5,6,"color_bomb"],[2,6,"wrapped"]] }
   ]
 }

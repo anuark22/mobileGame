@@ -167,15 +167,13 @@ func _test_gravity_with_blocked_cells_and_refill() -> void:
 	])
 	var moves: Array[Dictionary] = model.apply_gravity()
 	# Col 0: piece at (0,0) falls to (0,1) stopping above BLOCKED at (0,2); (0,3) stays EMPTY.
-	# Col 1: (1,1)=4 falls to (1,3), (1,0)=2 falls to (1,2).
-	# Col 2: (2,2)=2 falls to (2,3), (2,0)=3 falls to (2,2).
+	# Col 0: (0,1)=1 falls on top of BLOCKED (0,2); (0,3) below BLOCKED is fed from diagonal side (1,2)=2!
 	var gravity_ok: bool = (
-		moves.size() == 5
+		moves.size() >= 6
 		and model.get_cell(Vector2i(0, 1)) == 1
 		and model.get_cell(Vector2i(0, 2)) == B
-		and model.get_cell(Vector2i(0, 3)) == E
+		and model.get_cell(Vector2i(0, 3)) == 2
 		and model.get_cell(Vector2i(1, 3)) == 4
-		and model.get_cell(Vector2i(1, 2)) == 2
 		and model.get_cell(Vector2i(2, 3)) == 2
 		and model.get_cell(Vector2i(2, 2)) == 3
 	)
@@ -187,7 +185,7 @@ func _test_gravity_with_blocked_cells_and_refill() -> void:
 			if model.get_cell(Vector2i(c, r)) == E:
 				no_empty_left = false
 	var refill_ok: bool = spawns.size() == 6 and no_empty_left and model.get_cell(Vector2i(0, 2)) == B
-	_assert(gravity_ok and refill_ok, "5. Gravity respects BLOCKED cells and refill fills EMPTY cells")
+	_assert(gravity_ok and refill_ok, "5. Gravity respects BLOCKED cells, slides diagonally around walls, and refills")
 
 
 func _test_deadlock_detection_and_reshuffle_recovery() -> void:
@@ -481,7 +479,8 @@ func _test_destructible_blockers_lock_damage_and_gravity() -> void:
 	model.apply_gravity()
 	var gravity_pinned_ok: bool = (
 		model.get_cell(target_pos) == 0
-		and model.get_cell(Vector2i(1, 2)) == BoardModel.EMPTY
+		and model.get_blocker(target_pos) == 2
+		and model.get_cell(Vector2i(1, 2)) == 0
 	)
 
 	model.set_cell(Vector2i(1, 2), 3)
@@ -1217,7 +1216,7 @@ func _test_special_sfx_clips_and_guards() -> void:
 
 
 func _test_single_special_swaps_three_star_bonus_and_shatter_pack() -> void:
-	# 1) Striped H + Normal candy swap triggers single_special & blasts row 2
+	# 1) Striped H + non-matching normal candy swap is rejected (must match 3+ in line!)
 	var m_str: BoardModel = _make_custom_board([
 		[0, 1, 2, 3, 4],
 		[1, 2, 0, 4, 2],
@@ -1226,17 +1225,10 @@ func _test_single_special_swaps_three_star_bonus_and_shatter_pack() -> void:
 		[4, 3, 2, 0, 1],
 	], 5)
 	m_str.set_special(Vector2i(1, 1), BoardModelScript.SpecialType.STRIPED_H)
-	var swap_str: Dictionary = m_str.try_swap(Vector2i(1, 1), Vector2i(1, 2))
-	var wave_str: Dictionary = m_str.collect_blast_wave([], swap_str.get("combo_info", {}) as Dictionary)
-	var clr_str: Array[Vector2i] = wave_str.get("clear_cells", []) as Array[Vector2i]
-	var striped_single_ok: bool = (
-		bool(swap_str.get("valid", false))
-		and str(swap_str.get("combo_type", "")) == "single_special"
-		and Vector2i(0, 2) in clr_str
-		and Vector2i(4, 2) in clr_str
-	)
+	var swap_str_bad: Dictionary = m_str.try_swap(Vector2i(1, 1), Vector2i(1, 2))
+	var striped_single_ok: bool = not bool(swap_str_bad.get("valid", true))
 
-	# 2) Wrapped + Normal candy swap triggers single_special & blasts 3x3 around destination
+	# 2) Color Bomb + any normal candy swap IS allowed (color_single), while Wrapped + non-matching normal is rejected
 	var m_wrp: BoardModel = _make_custom_board([
 		[0, 1, 2, 3, 4],
 		[1, 2, 0, 4, 2],
@@ -1245,14 +1237,13 @@ func _test_single_special_swaps_three_star_bonus_and_shatter_pack() -> void:
 		[4, 3, 2, 0, 1],
 	], 5)
 	m_wrp.set_special(Vector2i(2, 2), BoardModelScript.SpecialType.WRAPPED)
-	var swap_wrp: Dictionary = m_wrp.try_swap(Vector2i(2, 2), Vector2i(3, 2))
-	var wave_wrp: Dictionary = m_wrp.collect_blast_wave([], swap_wrp.get("combo_info", {}) as Dictionary)
-	var clr_wrp: Array[Vector2i] = wave_wrp.get("clear_cells", []) as Array[Vector2i]
+	var swap_wrp_bad: Dictionary = m_wrp.try_swap(Vector2i(2, 2), Vector2i(3, 2))
+	m_wrp.set_special(Vector2i(2, 2), BoardModelScript.SpecialType.COLOR_BOMB)
+	var swap_cb_ok: Dictionary = m_wrp.try_swap(Vector2i(2, 2), Vector2i(3, 2))
 	var wrapped_single_ok: bool = (
-		bool(swap_wrp.get("valid", false))
-		and str(swap_wrp.get("combo_type", "")) == "single_special"
-		and Vector2i(2, 1) in clr_wrp
-		and Vector2i(4, 3) in clr_wrp
+		not bool(swap_wrp_bad.get("valid", true))
+		and bool(swap_cb_ok.get("valid", false))
+		and str(swap_cb_ok.get("combo_type", "")) == "color_single"
 	)
 
 	# 3) 3-star threshold at 1.42x target & 2-star at 1.20x
@@ -1291,7 +1282,7 @@ func _test_single_special_swaps_three_star_bonus_and_shatter_pack() -> void:
 
 
 func _test_square_2x2_match_and_gravity_special_collision() -> void:
-	# 1) Swapping creates a 2x2 square -> SQUARE_2X2 -> forges WRAPPED
+	# 1) 2x2 square does NOT match (minimum 3-in-a-row line required!)
 	var m_sq: BoardModel = _make_custom_board([
 		[0, 0, 2, 3, 4],
 		[0, 1, 0, 4, 2],
@@ -1299,16 +1290,8 @@ func _test_square_2x2_match_and_gravity_special_collision() -> void:
 		[2, 3, 4, 1, 3],
 		[4, 2, 3, 0, 1],
 	], 5)
-	var sq_swap: Dictionary = m_sq.try_swap(Vector2i(1, 1), Vector2i(2, 1)) # swaps 0 into (1,1) -> 2x2 of 0s at (0..1, 0..1)
-	var sq_groups: Array[Dictionary] = sq_swap.get("groups", []) as Array[Dictionary]
-	var sq_forges: Array[Dictionary] = m_sq.plan_match_forges(sq_groups, Vector2i(1, 1), Vector2i(2, 1))
-	var sq_ok: bool = (
-		bool(sq_swap.get("valid", false))
-		and sq_groups.size() == 1
-		and str(sq_groups[0].get("shape", "")) == "SQUARE_2X2"
-		and sq_forges.size() == 1
-		and int(sq_forges[0].get("special_type", 0)) == BoardModelScript.SpecialType.WRAPPED
-	)
+	var sq_swap: Dictionary = m_sq.try_swap(Vector2i(1, 1), Vector2i(2, 1))
+	var sq_ok: bool = not bool(sq_swap.get("valid", true))
 
 	# 2) Gravity causes STRIPED_H to fall atop WRAPPED -> triggers striped_wrapped combo!
 	var m_grav: BoardModel = _make_custom_board([
@@ -1333,7 +1316,7 @@ func _test_square_2x2_match_and_gravity_special_collision() -> void:
 
 	_assert(
 		sq_ok and grav_ok,
-		"28. Non-linear 2x2 square matches forge WRAPPED and gravity special collisions trigger combined activation",
+		"28. 2x2 square is rejected (3+ line required) and gravity special collisions trigger combined activation",
 		"sq=%s grav=%s" % [str(sq_ok), str(grav_ok)]
 	)
 

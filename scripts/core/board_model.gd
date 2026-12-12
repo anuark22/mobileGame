@@ -261,28 +261,6 @@ func find_match_groups() -> Array[Dictionary]:
 				})
 			r = end_r
 
-	# Non-linear 2x2 square matches (forges WRAPPED bombon bomb!)
-	for r: int in range(rows - 1):
-		for c: int in range(cols - 1):
-			var p: int = grid[r][c]
-			if p < 0 or p == COLOR_BOMB_PIECE or blockers[r][c] > 0:
-				continue
-			if blockers[r][c + 1] == 0 and blockers[r + 1][c] == 0 and blockers[r + 1][c + 1] == 0 \
-				and grid[r][c + 1] == p and grid[r + 1][c] == p and grid[r + 1][c + 1] == p:
-				var sq_cells: Array[Vector2i] = [
-					Vector2i(c, r),
-					Vector2i(c + 1, r),
-					Vector2i(c, r + 1),
-					Vector2i(c + 1, r + 1),
-				]
-				runs.append({
-					"piece_type": p,
-					"cells": sq_cells,
-					"is_horizontal": false,
-					"is_square": true,
-					"length": 4,
-				})
-
 	if runs.is_empty():
 		return []
 
@@ -308,7 +286,6 @@ func find_match_groups() -> Array[Dictionary]:
 		visited[i] = true
 		var has_h: bool = false
 		var has_v: bool = false
-		var has_sq: bool = false
 		var max_run_len: int = 0
 		var cell_set: Dictionary = {}
 		var piece_type: int = runs[i]["piece_type"]
@@ -316,9 +293,7 @@ func find_match_groups() -> Array[Dictionary]:
 		while not queue.is_empty():
 			var idx: int = queue.pop_back()
 			var run: Dictionary = runs[idx]
-			if bool(run.get("is_square", false)):
-				has_sq = true
-			elif bool(run.get("is_horizontal", false)):
+			if bool(run.get("is_horizontal", false)):
 				has_h = true
 			else:
 				has_v = true
@@ -342,8 +317,6 @@ func find_match_groups() -> Array[Dictionary]:
 			shape = "LINE_5_PLUS"
 		elif has_h and has_v:
 			shape = "L_OR_T"
-		elif has_sq:
-			shape = "SQUARE_2X2"
 		elif group_cells.size() == 4:
 			shape = "LINE_4"
 
@@ -376,15 +349,6 @@ func try_swap(a: Vector2i, b: Vector2i) -> Dictionary:
 		combo_info["b"] = b
 		var combo_groups: Array[Dictionary] = empty_groups
 		var combo_matched: Array[Vector2i] = empty_cells
-		if c_type == "single_special":
-			combo_groups = find_match_groups()
-			var c_seen: Dictionary = {}
-			for cg: Dictionary in combo_groups:
-				var cg_cells: Array[Vector2i] = cg["cells"]
-				for cc: Vector2i in cg_cells:
-					if not c_seen.has(cc):
-						c_seen[cc] = true
-						combo_matched.append(cc)
 		return {
 			"valid": true,
 			"groups": combo_groups,
@@ -447,7 +411,7 @@ func plan_match_forges(
 		match shape:
 			"LINE_5_PLUS":
 				new_sp = SpecialType.COLOR_BOMB
-			"L_OR_T", "SQUARE_2X2":
+			"L_OR_T":
 				new_sp = SpecialType.WRAPPED
 			"LINE_4":
 				new_sp = SpecialType.STRIPED_H if bool(g.get("is_horizontal", true)) else SpecialType.STRIPED_V
@@ -529,19 +493,11 @@ func collect_blast_wave(
 		var origin: Vector2i = combo_info.get("origin", cb)
 		var color_t: int = int(combo_info.get("color_type", -1))
 
-		# Mark swapped participants as consumed & already handled (single_special consumes only origin)
-		if ctype == "single_special":
-			if is_in_bounds(origin) and grid[origin.y][origin.x] >= 0:
-				var sp_orig: int = get_special(origin)
-				clear_set[origin] = true
-				visited_specials[origin] = true
-				if sp_orig != SpecialType.NONE:
-					queue.append({"pos": origin, "sp": sp_orig, "p_type": grid[origin.y][origin.x]})
-		else:
-			for ep: Vector2i in [ca, cb]:
-				if is_in_bounds(ep) and grid[ep.y][ep.x] >= 0:
-					clear_set[ep] = true
-					visited_specials[ep] = true
+		# Mark swapped participants as consumed & already handled
+		for ep: Vector2i in [ca, cb]:
+			if is_in_bounds(ep) and grid[ep.y][ep.x] >= 0:
+				clear_set[ep] = true
+				visited_specials[ep] = true
 
 		match ctype:
 			"double_striped":
@@ -767,42 +723,86 @@ func damage_blocker_at(pos: Vector2i, dmg: int = 1) -> Dictionary:
 
 
 ## Collapses pieces downward within each column while respecting BLOCKED and coated cells.
+func _is_top_exposed(pos: Vector2i) -> bool:
+	for r: int in range(pos.y - 1, -1, -1):
+		if grid[r][pos.x] == BLOCKED or blockers[r][pos.x] > 0:
+			return false
+	return true
+
+
+## Applies downward gravity and diagonal side-slides around BLOCKED obstacles/blockers.
 ## Returns Array of {"from": Vector2i, "to": Vector2i, "piece_type": int, "special": int}.
 func apply_gravity() -> Array[Dictionary]:
 	_ensure_specials_grid()
 	var moves: Array[Dictionary] = []
-	for c: int in range(cols):
-		var write_row: int = rows - 1
-		for r: int in range(rows - 1, -1, -1):
-			var val: int = grid[r][c]
-			if val == BLOCKED or blockers[r][c] > 0:
-				write_row = r - 1
-			elif val >= 0:
-				var sp: int = specials[r][c] if not specials.is_empty() else SpecialType.NONE
-				if r != write_row:
-					grid[write_row][c] = val
-					grid[r][c] = EMPTY
-					if not specials.is_empty():
-						specials[write_row][c] = sp
-						specials[r][c] = SpecialType.NONE
-					moves.append({
-						"from": Vector2i(c, r),
-						"to": Vector2i(c, write_row),
-						"piece_type": val,
-						"special": sp,
-					})
-				write_row -= 1
+	var max_passes: int = rows * cols
+	for _pass: int in range(max_passes):
+		var moved_this_pass: bool = false
+		for c: int in range(cols):
+			var write_row: int = rows - 1
+			for r: int in range(rows - 1, -1, -1):
+				var val: int = grid[r][c]
+				if val == BLOCKED or blockers[r][c] > 0:
+					write_row = r - 1
+				elif val >= 0:
+					var sp: int = specials[r][c] if not specials.is_empty() else SpecialType.NONE
+					if r != write_row:
+						grid[write_row][c] = val
+						grid[r][c] = EMPTY
+						if not specials.is_empty():
+							specials[write_row][c] = sp
+							specials[r][c] = SpecialType.NONE
+						moves.append({
+							"from": Vector2i(c, r),
+							"to": Vector2i(c, write_row),
+							"piece_type": val,
+							"special": sp,
+						})
+						moved_this_pass = true
+					write_row -= 1
+
+		var slid: bool = false
+		for r: int in range(rows - 1, 0, -1):
+			for c: int in range(cols):
+				if grid[r][c] != EMPTY or blockers[r][c] > 0:
+					continue
+				if _is_top_exposed(Vector2i(c, r)):
+					continue
+				var side_order: Array = [c - 1, c + 1] if ((r + c) % 2 == 0) else [c + 1, c - 1]
+				for nc_var: Variant in side_order:
+					var nc: int = int(nc_var)
+					if nc < 0 or nc >= cols:
+						continue
+					var src_val: int = grid[r - 1][nc]
+					if src_val >= 0 and blockers[r - 1][nc] == 0:
+						var src_sp: int = specials[r - 1][nc] if not specials.is_empty() else SpecialType.NONE
+						grid[r][c] = src_val
+						grid[r - 1][nc] = EMPTY
+						if not specials.is_empty():
+							specials[r][c] = src_sp
+							specials[r - 1][nc] = SpecialType.NONE
+						moves.append({
+							"from": Vector2i(nc, r - 1),
+							"to": Vector2i(c, r),
+							"piece_type": src_val,
+							"special": src_sp,
+						})
+						slid = true
+						moved_this_pass = true
+						break
+		if not moved_this_pass and not slid:
+			break
 	return moves
 
 
-## Fills all EMPTY cells with new random pieces and returns spawn descriptors.
+## Fills top-exposed EMPTY cells with new random pieces (never spawning directly under walls).
 ## Returns Array of {"pos": Vector2i, "piece_type": int, "drop_index": int}.
 func refill_empty_cells() -> Array[Dictionary]:
 	var spawns: Array[Dictionary] = []
 	for c: int in range(cols):
 		var empty_index: int = 0
 		for r: int in range(rows - 1, -1, -1):
-			if grid[r][c] == EMPTY:
+			if grid[r][c] == EMPTY and _is_top_exposed(Vector2i(c, r)):
 				empty_index += 1
 				var p_type: int = _rng.randi_range(0, piece_types - 1)
 				grid[r][c] = p_type
@@ -1066,10 +1066,6 @@ func _detect_special_combo(a: Vector2i, b: Vector2i) -> Dictionary:
 		return {"type": "striped_wrapped", "origin": b, "color_type": -1}
 	if is_str_a and is_str_b:
 		return {"type": "double_striped", "origin": b, "color_type": -1}
-	if sp_a != SpecialType.NONE and sp_b == SpecialType.NONE and col_b >= 0:
-		return {"type": "single_special", "origin": b, "color_type": col_a}
-	if sp_b != SpecialType.NONE and sp_a == SpecialType.NONE and col_a >= 0:
-		return {"type": "single_special", "origin": a, "color_type": col_b}
 	return {}
 
 

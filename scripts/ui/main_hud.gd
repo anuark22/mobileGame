@@ -579,32 +579,42 @@ func _on_dock_item_gui_input(event: InputEvent, item_btn: Control) -> void:
 		var st: InputEventScreenTouch = event as InputEventScreenTouch
 		if st.pressed:
 			_dock_drag_active = true
+			_dock_drag_start_x = st.position.x
+			_dock_drag_start_scroll = _dock_scroll.scroll_horizontal
 			_dock_drag_moved = 0.0
 			_dock_suppress_click = false
 		else:
 			_dock_drag_active = false
 	elif event is InputEventScreenDrag and _dock_drag_active:
 		var sd: InputEventScreenDrag = event as InputEventScreenDrag
-		_dock_drag_moved += absf(sd.relative.x)
-		_dock_scroll.scroll_horizontal = clampi(_dock_scroll.scroll_horizontal - int(roundf(sd.relative.x)), 0, max_val)
-		if _dock_drag_moved > 12.0:
+		var dx: float = sd.position.x - _dock_drag_start_x
+		_dock_drag_moved = maxf(_dock_drag_moved, absf(dx))
+		_dock_scroll.scroll_horizontal = clampi(_dock_drag_start_scroll - int(roundf(dx)), 0, max_val)
+		if _dock_drag_moved > 26.0:
 			_dock_suppress_click = true
 			if item_btn != null:
 				item_btn.accept_event()
 	elif event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.device == -1:
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_dock_drag_active = true
+				_dock_drag_start_x = mb.position.x
+				_dock_drag_start_scroll = _dock_scroll.scroll_horizontal
 				_dock_drag_moved = 0.0
 				_dock_suppress_click = false
 			else:
 				_dock_drag_active = false
 	elif event is InputEventMouseMotion and _dock_drag_active:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		_dock_drag_moved += absf(mm.relative.x)
-		_dock_scroll.scroll_horizontal = clampi(_dock_scroll.scroll_horizontal - int(roundf(mm.relative.x)), 0, max_val)
-		if _dock_drag_moved > 12.0:
+		if mm.device == -1:
+			return
+		var dx: float = mm.position.x - _dock_drag_start_x
+		_dock_drag_moved = maxf(_dock_drag_moved, absf(dx))
+		_dock_scroll.scroll_horizontal = clampi(_dock_drag_start_scroll - int(roundf(dx)), 0, max_val)
+		if _dock_drag_moved > 26.0:
 			_dock_suppress_click = true
 			if item_btn != null:
 				item_btn.accept_event()
